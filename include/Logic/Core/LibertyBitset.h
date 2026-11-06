@@ -1,8 +1,9 @@
 #pragma once
 
-#include <bitset>
+//#include <bitset>
 #include <array>
 #include <bit>
+#include <cstdint>
 #include "Common.h"
 
 
@@ -27,30 +28,42 @@ namespace Go
      * 3. set correct bit:
      *  - create a bit mask at liberty index -> int bitMask = 1 << (L % 64)
      *  - set the bit at libertyArray        -> col | bitMask
+     * 
+     * 
+     * 
+     * This struct has a size of 56 Bytes
      */
     struct LibertyBitset{
-        static constexpr size_t bitsPerWord = sizeof(unsigned long) * 8;
-        static constexpr size_t bitsetSize = (MAX_BOARD_SIZE * MAX_BOARD_SIZE + bitsPerWord - 1) / bitsPerWord;
-        std::array<long unsigned, bitsetSize> bitset{};
+        static constexpr uint16_t bitsPerWord = sizeof(uint64_t) * 8;
+        static constexpr uint16_t bitsetSize = (MAX_BOARD_SIZE * MAX_BOARD_SIZE + bitsPerWord - 1) / bitsPerWord;
+        std::array<uint64_t, bitsetSize> bitset{};
     
-        void setLiberty(unsigned libertyBitLocation){
-            unsigned column = libertyBitLocation / (sizeof(long unsigned) * 8); //floor insteal of ceil i guess
+        void setLiberty(uint16_t libertyBitLocation){
+            uint16_t column = libertyBitLocation / bitsPerWord; //floor insteal of ceil i guess
             //if not for 'ul' next to 1 it is interpeted as int and fucks up everything (32 vs 64 bits)
-            long unsigned bitMask = 1ul << (libertyBitLocation % (sizeof(long unsigned) * 8));
+            uint64_t bitMask = uint64_t{1} << (libertyBitLocation % bitsPerWord);
             bitset[column] |= bitMask;
         }
     
-        void clearLiberty(unsigned libertyBitLocation){
-            unsigned column = libertyBitLocation / (sizeof(long unsigned) * 8);
-            long unsigned bitMask = 1ul << (libertyBitLocation % (sizeof(long unsigned) * 8));
+        void clearLiberty(uint16_t libertyBitLocation){
+            uint16_t column = libertyBitLocation / bitsPerWord;
+            uint64_t bitMask = uint64_t{1} << (libertyBitLocation % bitsPerWord);
+            //all bits set to 1 execpt for the bit to be reseted
             bitMask = ~bitMask;
             bitset[column] &= bitMask;
         }
-    
+
+        //argument get AND'ed with the source
+        void sumLibertiesWith(LibertyBitset& otherLibertyBitset)
+        {
+            for(uint16_t i = 0; i < bitset.size(); i++)
+                bitset[i] |= otherLibertyBitset.bitset[i];
+            
+        }
     
         //argument is getting absorbed and zeroed
         void mergeWith(LibertyBitset& otherLibertyBitset){
-            for(size_t i = 0; i < bitset.size(); i++){
+            for(uint16_t i = 0; i < bitset.size(); i++){
                 bitset[i] |= otherLibertyBitset.bitset[i];
                 otherLibertyBitset.bitset[i] ^= otherLibertyBitset.bitset[i];
             }   
@@ -58,21 +71,20 @@ namespace Go
     
         //no discards spits out a warning if returning value is ignored
         [[nodiscard("LibertyCount ignored")]]
-        unsigned libertyCount(){ 
-            unsigned libertyCount = 0;
-            for(const long unsigned bitSection : bitset)
+        uint16_t libertyCount(){ 
+            uint16_t libertyCount = 0;
+            for(const uint64_t bitSection : bitset)
                 libertyCount += std::popcount(bitSection);
             return libertyCount;
         }
     
         [[nodiscard("AtariBitLocation igored")]]
-        unsigned atariBitLocation(){
-            unsigned libertyBitLocation = 0;
-            constexpr unsigned wordSize = sizeof(long unsigned) * 8;
+        uint16_t atariBitLocation(){
+            uint16_t libertyBitLocation = 0;
     
-            for(size_t i = 0; i < bitset.size(); i++){
+            for(uint16_t i = 0; i < bitset.size(); i++){
                 if(bitset[i] == 0)
-                    libertyBitLocation += wordSize;
+                    libertyBitLocation += bitsPerWord;
                 else{
                     libertyBitLocation += std::countr_zero(bitset[i]);
                     break;

@@ -19,7 +19,7 @@ namespace Go
         ZobristTable zobristHashTable{};
         SplitMix64 rng(123456789ULL);
 
-        for(size_t i = 0; i < MAX_BOARD_AREA; i++)
+        for(uint16_t i = 0; i < MAX_BOARD_AREA; i++)
         {
             zobristHashTable[i][0] = rng.next();
             zobristHashTable[i][1] = rng.next();

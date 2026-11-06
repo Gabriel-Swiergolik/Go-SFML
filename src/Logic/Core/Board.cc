@@ -1,5 +1,11 @@
 #include "Logic/Core/Board.h"
 #include "Logic/Core/ZobristHash.h"
+#include "pcg_random.hpp"
+#include <iostream>
+#include <cmath>
+#include <random>
+
+
 
 
 namespace Go 
@@ -22,7 +28,7 @@ namespace Go
      *   * - - - - - - - - - * 
      *   * * * * * * * * * * *
      */
-    Board::Board(const int playSize)
+    Board::Board(const unsigned playSize)
     {
         //improvised bound-check, to be refactored
         if(!(playSize == 9) && !(playSize == 13) && !(playSize == 19))
@@ -36,70 +42,45 @@ namespace Go
         m_playSize = playSize;
         m_boardSize = playSize + 2;
 
-        m_currentHash = 0;
-        m_previousHash = 0;
-        
         for(size_t i = 0; i < m_boardSize*m_boardSize; i++)
         {
-            int rowIndex = i / m_boardSize;
-            int columnIndex = i - ((m_boardSize) * rowIndex);
+            unsigned rowIndex = i / m_boardSize;
+            unsigned columnIndex = i - ((m_boardSize) * rowIndex);
     
             if(rowIndex == 0  || columnIndex == 0 || rowIndex == m_boardSize-1 || columnIndex == m_boardSize-1)
+            {
                 m_board[i] = Intersection{Stone::Wall};
+                m_emptyFieldArrayMap[i] = 0;
+            }
             else
+            {
                 m_board[i] = Intersection{Stone::None};
+                m_emptyFieldArray[m_emptyFieldCount] = i;
+                m_emptyFieldArrayMap[i] = m_emptyFieldCount++;
+            }
         }
     }
     
-    int Board::getBoardSize() const
-    {
-        return m_boardSize;
-    }
-
-    const std::array<Intersection, MAX_BOARD_AREA>& Board::getBoard() const
-    {
-        return m_board;
-    }
-
-    Stone Board::getCurrentPlayer() const
-    {
-        return m_currentPlayerColor;
-    }
-
-    Stone Board::getStone(int index) const
-    {
-        return m_board[index].stone;
-    }
-
-    void Board::setStone(int index, Stone color)
-    {
-        m_board[index].stone = color;
-    }
-    
-    int Board::convertCoordinatesToIndex(Coordinate coordinates) const
+    unsigned Board::convertCoordinatesToIndex(Coordinate coordinates) const
     {
         return (m_boardSize * (coordinates.y + 1)) + (coordinates.x + 1);         
     }
     
     //is it even used?
-    Coordinate Board::convertIndexToCoordinates(int index) const
+    Coordinate Board::convertIndexToCoordinates(unsigned index) const
     {
-        int y = index / m_boardSize;
-        int x = index - ((m_boardSize) * y);
+        uint8_t y = index / m_boardSize;
+        uint8_t x = index - ((m_boardSize) * y);
     
         return {x-1, y-1};
     }
     
-    bool Board::isEmptyAt(int index) const
-    {
-        return m_board[index].isEmpty();
-    }
-    
     //checks if move is within bounds
-    bool Board::isLegal(int index) const
+    //never used?
+    bool Board::isLegal(unsigned index) const
     {
-        int rowIndex = index / m_boardSize;
-        int columnIndex = index - ((m_boardSize) * rowIndex);
+        unsigned rowIndex = index / m_boardSize;
+        unsigned columnIndex = index - ((m_boardSize) * rowIndex);
 
         return rowIndex > 0 && columnIndex > 0 && rowIndex < m_boardSize-1 && columnIndex < m_boardSize-1;
     }
@@ -110,41 +91,36 @@ namespace Go
         return coordinates.x >= 0 && coordinates.y >= 0 && coordinates.x < m_boardSize  && coordinates.y < m_boardSize ;
     }
     
-    //always gets valid index, so no check
-    bool Board::tryPlacingStone(const int sourceIndex)
-    {
-        if(!isEmptyAt(sourceIndex))
-            return false;
 
-        const std::array<int,4> dirs = { 
+    struct Board::Data{
+            std::array<uint16_t,4> emptyNeighbours;      unsigned emptyCount = 0;
+            std::array<uint16_t,4> friendlyRoots;        unsigned friendlyCount = 0;
+            std::array<uint16_t,4> survivingEnemyRoots;  unsigned survivingCount = 0;
+            std::array<uint16_t,4> capturedEnemyRoots;   unsigned capturedCount = 0;
+            unsigned totalCapturedStones = 0;
+
+            //a friendly chain that has more then 1 liberty
+            bool hasFriendWithSpareLiberty = false;
+    };
+
+    void Board::moveEvaluation(Data& data, const unsigned sourceIndex)
+    {
+        const std::array<unsigned,4> orthogonalNeighbours = { 
             sourceIndex-m_boardSize, 
             sourceIndex+m_boardSize, 
             sourceIndex+1, 
             sourceIndex-1
         };
 
-        //counts used later for validation
-        //each scanned neighbour is stored into one of these arrays
-        std::array<int,4> emptyNeighbours;      int emptyCount = 0;
-        std::array<int,4> friendlyRoots;        int friendlyCount = 0;
-        std::array<int,4> survivingEnemyRoots;  int survivingCount = 0;
-        std::array<int,4> capturedEnemyRoots;    int capturedCount = 0;
-        int totalCapturedStones = 0;
-        //a friendly chain that has more then 1 liberty
-        bool hasFriendWithSpareLiberty = false;
-        Stone enemyStoneColor = m_currentPlayerColor == Stone::White ? Stone::Black : Stone::White;
-
-        for(const int neighbourIndex : dirs)
+        for(const unsigned neighbourIndex : orthogonalNeighbours)
         {
-            //EVALUATION
-
             const Stone neighbourStone = m_board[neighbourIndex].stone;
             if(neighbourStone == Stone::Wall)
                 continue;
 
             if(neighbourStone == Stone::None)
             {
-                emptyNeighbours[emptyCount++] = neighbourIndex;
+                data.emptyNeighbours[data.emptyCount++] = neighbourIndex;
             }
             //neighbour is a friend
             else if(neighbourStone == m_currentPlayerColor)
@@ -153,8 +129,8 @@ namespace Go
 
                 //validation to avoid adding one chain twice 
                 bool visited = false;
-                for(int i = 0; i < friendlyCount; i++)
-                    if(friendlyRoots[i] == root) 
+                for(size_t i = 0; i < data.friendlyCount; i++)
+                    if(data.friendlyRoots[i] == root) 
                     {
                         visited = true;
                         break;
@@ -164,9 +140,9 @@ namespace Go
                 //only if he's not in group with other neighbours
                 if(!visited)
                 {
-                    friendlyRoots[friendlyCount++] = root;
+                    data.friendlyRoots[data.friendlyCount++] = root;
                     if(m_libertyArray[root].libertyCount() > 1)
-                        hasFriendWithSpareLiberty = true;
+                        data.hasFriendWithSpareLiberty = true;
                 }
             }
             //neighbour is an enemy
@@ -179,61 +155,65 @@ namespace Go
                 if(m_libertyArray[root].libertyCount() == 1)
                 {
                     bool visited = false;
-                    for(int i = 0; i < capturedCount; i++)
-                        if(capturedEnemyRoots[i] == root)
+                    for(size_t i = 0; i < data.capturedCount; i++)
+                        if(data.capturedEnemyRoots[i] == root)
                         {
                             visited = true;
                             break;
                         }
                     
                     if(!visited){
-                        capturedEnemyRoots[capturedCount++] = root;
-                        totalCapturedStones += m_sizeArray[root];
+                        data.capturedEnemyRoots[data.capturedCount++] = root;
+                        data.totalCapturedStones += m_sizeArray[root];
                     }
                 }
                 //if not then add it to the corresponding array
                 else
                 {
                     bool visited = false;
-                    for(int i = 0; i < survivingCount; i++)
-                        if(survivingEnemyRoots[i] == root)
+                    for(size_t i = 0; i < data.survivingCount; i++)
+                        if(data.survivingEnemyRoots[i] == root)
                         {
                             visited = true;
                             break;
                         }
                     if(!visited)
-                        survivingEnemyRoots[survivingCount++] = root;
+                        data.survivingEnemyRoots[data.survivingCount++] = root;
                 }
             }
         }
+    }
 
-        //VALIDATION
+    bool Board::moveValidation(const Data& data, const unsigned sourceIndex, const Stone enemyStoneColor) const
+    {
         //suicide check
-        if(emptyCount == 0 && capturedCount == 0 && !hasFriendWithSpareLiberty)
+        if(data.emptyCount == 0 && data.capturedCount == 0 && !data.hasFriendWithSpareLiberty)
             return false;
 
         //simple ko check
-        if(emptyCount == 0 && totalCapturedStones == 1 && friendlyCount == 0)
+        if(data.emptyCount == 0 && data.totalCapturedStones == 1 && data.friendlyCount == 0)
         {
-            unsigned singleCapturedStoneIndex = capturedEnemyRoots[0];
+            unsigned singleCapturedStoneIndex = data.capturedEnemyRoots[0];
 
             //we make a hypothetical move with hash
             //in practice we remove enemy stone and add ours to the hash
             uint64_t hypotheticalHash = (m_currentHash 
-                ^ zobristHashTable[sourceIndex][static_cast<int>(m_currentPlayerColor)] 
-                ^ zobristHashTable[singleCapturedStoneIndex][static_cast<int>(enemyStoneColor)]);
+                ^ zobristHashTable[sourceIndex][static_cast<uint8_t>(m_currentPlayerColor)] 
+                ^ zobristHashTable[singleCapturedStoneIndex][static_cast<uint8_t>(enemyStoneColor)]);
 
             //if our newly calculated hash i equal to the previous hash
             //we've got ourselfs a ko -> return false
             if(hypotheticalHash == m_previousHash)
                 return false;
         }
+        return true;
+    }
 
-        //MOVE COMMIT
-
+    void Board::moveCommit(const Data& data, const unsigned sourceIndex, const Stone enemyStoneColor)
+    {
         //update hashes first
         m_previousHash = m_currentHash;
-        m_currentHash ^= zobristHashTable[sourceIndex][static_cast<int>(m_currentPlayerColor)];
+        m_currentHash ^= zobristHashTable[sourceIndex][static_cast<uint8_t>(m_currentPlayerColor)];
 
         //update logic arrays to note placing a stone
         m_board[sourceIndex].stone = m_currentPlayerColor;
@@ -241,184 +221,166 @@ namespace Go
         m_circularRingArray[sourceIndex] = sourceIndex;
         m_sizeArray[sourceIndex]++;
 
+        /**
+         * Updating emptyFieldArrays
+         * It could be made more concise; I have opted to leave it
+         * in its verbose state for readability and easier understanding
+         */
+        //first get translated sourceIndex to 19x19 m_emptyFieldArray from the map
+        unsigned filledEmptyGameIndex = m_emptyFieldArrayMap[sourceIndex];
+        //get last unfilled index from emptyFieldArray
+        unsigned lastValidIndex = m_emptyFieldArray[m_emptyFieldCount - 1];
+        //override filled index  with last unfilled index(and thus save it)
+        m_emptyFieldArray[filledEmptyGameIndex] = lastValidIndex;
+        //note the fact that we have moved lastValidIndex to a new location
+        m_emptyFieldArrayMap[lastValidIndex] = filledEmptyGameIndex;
+
+        //for the sake of debbuging I assign garbage values 999 to invalid fields
+        //m_emptyFieldArray[m_emptyFieldCount - 1] = 999;
+        //sourceIndex is now occupied by a stone
+        //in this state we should never have to ask for it
+        //m_emptyFieldArrayMap[sourceIndex] = 999;
+
+        //decrease the count thus ignoring everything that lays after this point
+        //this here is the reason why we had to "save" last valid index
+        m_emptyFieldCount--;
+
         unsigned sourceRoot = sourceIndex;
         //add a liberty to the root for each empty field
-        for(size_t i = 0; i < emptyCount; i++)
-            m_libertyArray[sourceRoot].setLiberty(emptyNeighbours[i]);
+        for(size_t i = 0; i < data.emptyCount; i++)
+            m_libertyArray[sourceRoot].setLiberty(data.emptyNeighbours[i]);
 
         //merge with each independent friendly group
-        for(size_t i = 0; i < friendlyCount; i++)
+        for(size_t i = 0; i < data.friendlyCount; i++)
         {
-            unsigned friendRoot = friendlyRoots[i];
+            unsigned friendRoot = data.friendlyRoots[i];
             m_libertyArray[friendRoot].clearLiberty(sourceIndex);
             //unionChains returns winning root
             sourceRoot = unionChains(sourceRoot, friendRoot);
         }
 
         //clear current index from surving enemies liberties
-        for(size_t i = 0; i < survivingCount; i++)
-            m_libertyArray[survivingEnemyRoots[i]].clearLiberty(sourceIndex);
+        for(size_t i = 0; i < data.survivingCount; i++)
+            m_libertyArray[data.survivingEnemyRoots[i]].clearLiberty(sourceIndex);
 
         //capture logic
-        for(size_t i = 0; i < capturedCount; i++)
+        for(size_t i = 0; i < data.capturedCount; i++)
         {
-            unsigned deadRoot = capturedEnemyRoots[i];
+            unsigned deadRoot        = data.capturedEnemyRoots[i];
+            bool     nakadePotential = (m_sizeArray[deadRoot] == 3) ? true : false; 
 
+            //reset deadRoot's size and clear its liberty at sourceIndex
             m_sizeArray[deadRoot] = 0;
             m_libertyArray[deadRoot].clearLiberty(sourceIndex);
 
             unsigned currentIndex = deadRoot;
             do{
                 unsigned nextIndex = m_circularRingArray[currentIndex];
+                
+                unsigned internalLinks = 0;
 
                 //removing stone from the hash
-                m_currentHash ^= zobristHashTable[currentIndex][static_cast<int>(enemyStoneColor)];
+                m_currentHash ^= zobristHashTable[currentIndex][static_cast<uint8_t>(enemyStoneColor)];
 
-                m_board[currentIndex].stone = Stone::None;
-                m_rootArray[currentIndex] = 0;
-                m_circularRingArray[currentIndex] = 0;
-
+                //calculate indexes of orthogonal neighbours
                 const std::array<unsigned,4> capturedStoneNeighbours = { 
                     currentIndex-m_boardSize, 
                     currentIndex+m_boardSize, 
                     currentIndex+1, 
                     currentIndex-1
                 };
-
-                for(const int neighbour : capturedStoneNeighbours)
+                //add liberty to captured stone's enemy root at its index
+                for(const unsigned neighbour : capturedStoneNeighbours)
+                {
                     if(m_board[neighbour].stone == m_currentPlayerColor)
                         m_libertyArray[findRoot(neighbour)].setLiberty(currentIndex);
+                    /**
+                     * Captured stone can be bordered orthogonally only by two types of fields:
+                     *      - stone of his color
+                     *      - stone of enemy's color
+                     * yet, removing dead stone requires us to mark it as Stone::Empty,
+                     * thus any neighbour of an enemy stone that is either his color
+                     * or an empty field must have been a member of the same chain.
+                     * 
+                     * at this point != Stone:Wall is equivalent to == enemyStoneColor || == Stone::Empty
+                     */
+                    else if(m_board[neighbour].stone != Stone::Wall && nakadePotential)
+                    {
+                        if((++internalLinks) == 2)
+                        {
+                            m_nakadeMiddleStoneIndex = currentIndex;
+                            nakadePotential = false;
+                        }
+                    }
+                }
+                //remove stone from logic board and zero both
+                //the root he's point at and pointer to the next stone in the chain
+                //note: by pointer I mean the index of the next stone, not cpp pointer
+                m_board[currentIndex].stone = Stone::None;
+                m_rootArray[currentIndex] = 0;
+                m_circularRingArray[currentIndex] = 0;
+
+                //emptyFieldArray update
+                //replace garbage value 999 with the index of newly freed stone
+                m_emptyFieldArray[m_emptyFieldCount] = currentIndex;
+                //note that currentIndex now resides in m_emptyFieldArray on m_emptyFieldCount
+                m_emptyFieldArrayMap[currentIndex] =  m_emptyFieldCount++;
                 
                 currentIndex = nextIndex;
                 //stop after making a full circle
             } while(currentIndex != deadRoot);
         }
+        //m_lastPlayedIndex = sourceIndex;
+        m_lastPlayedIndex = sourceIndex;
+    }
+
+    bool Board::tryPlacingStone(const unsigned sourceIndex)
+    {
+        if(!isEmptyAt(sourceIndex))
+            return false;
+
+        Data data{};
+        Stone enemyStoneColor = m_currentPlayerColor == Stone::White ? Stone::Black : Stone::White;
+
+        //evaluate effect of move on its surrounding
+        moveEvaluation(data, sourceIndex);
+
+        //check data for suicide and ko violation
+        if(!moveValidation(data, sourceIndex, enemyStoneColor))
+            return false;
+
+        //commit move changes it caused on the board
+        moveCommit(data, sourceIndex, enemyStoneColor);
+
         changePlayer();
+
         return true;
-
-        
-
-        // unsigned sourceRoot = findRoot(sourceIndex);
-
-        // for(const int neigbourIndex : dirs){
-        //     if(!isLegal(neigbourIndex))
-        //         continue;
-        //     const Stone neigbour = m_board[neigbourIndex].stone;
-
-        //     if(neigbour == Stone::Wall)
-        //         continue;
-
-        //     //if the field is empty, add a liberty to the root
-        //     if(neigbour == Stone::None)
-        //     {
-        //         m_libertyArray[sourceRoot].setLiberty(neigbourIndex);
-        //     } 
-        //     //check if neigbour is on our team
-        //     else if(neigbour == m_currentPlayerColor) 
-        //     {
-        //         unsigned neigbourRoot = findRoot(neigbourIndex);
-
-        //         //if we've found a friend, the new stone takes one liberty his root(group)...
-        //         m_libertyArray[neigbourRoot].clearLiberty(sourceIndex);
-        //         if(sourceRoot == neigbourRoot)
-        //             continue;
-                
-        //         //and merge the rest, if they do not share a root
-        //         unionChains(sourceRoot, neigbourRoot);
-        //         //we set our source to the new root, so we add liberties to the correct stone
-        //         sourceRoot = findRoot(sourceRoot);
-        //     } 
-        //     //neighbour must be an enemy
-        //     else 
-        //     {
-        //         unsigned neigbourRoot = findRoot(neigbourIndex);
-        //         //remove enemy's liberty at sourceIndex
-        //         m_libertyArray[neigbourRoot].clearLiberty(sourceIndex);
-
-        //         if(m_libertyArray[neigbourRoot].libertyCount() == 0)
-        //         {
-        //             //clear circularArray
-        //             unsigned currentIndex = neigbourRoot;
-        //             unsigned nextIndex = 0;
-
-        //             /**
-        //              * point logic to be implemented
-        //              */
-        //             int points_placeholder = 0;
-        //             points_placeholder += m_sizeArray[neigbourRoot];
-
-        //             //remove size
-        //             m_sizeArray[neigbourRoot] = 0;
-                    
-        //             do{
-        //                 //remove stone from the board
-        //                 m_board[currentIndex].stone = Stone::None;
-        //                 //clear a stone by setting its root to -1
-        //                 m_rootArray[currentIndex] = -1;
-
-        //                 //setup next next element to be processed
-        //                 nextIndex = m_circularRingArray[currentIndex];
-
-        //                 //clear element from ring array
-        //                 m_circularRingArray[currentIndex] = 0;
-
-        //                 currentIndex = nextIndex;
-        //             } while(m_circularRingArray[currentIndex] != 0);
-        //             continue;
-        //         }
-        //         //if there's no capture remove sourceRoot's liberty at neigbour index
-        //         m_libertyArray[sourceRoot].clearLiberty(neigbourIndex);
-        //     }
-        // }
     }
 
     //passed index will never be wall, so no check
-    void Board::placeStone(int index)
+    void Board::placeStone(unsigned index)
     {
         if(!tryPlacingStone(index))
+        {
             std::cerr << "error while placing a stone at index: " << index << '\n';
+            return;
+        }
     }
     
-    //UnionFind helper methods
-    /**
-     * I am going to use path-halving instead of recursive or full-flatening
-     * - recursive version with TCO would end up using at least 2 whiles anyway
-     * - full flattening needs 2 while loops
-     * - path-halving works as full-flatening for trees with depth <= 3,
-     * so basically almost all cases in go -> mega big win
-     */
-    int Board::findRoot(int child)
-    {
-        // this wastes CPU cycles, we should bypass it during neighbour scanning after placing the rock
-        // if(child == 0 || m_rootArray[child] == 0 )
-        // {
-        //     std::cerr << "AHTUNG -> negative number ind findRoot (how?)" << '\n';
-        //     return -1;
-        // }
-
-        //path halving
-        while(m_rootArray[child] != child){
-            m_rootArray[child] = m_rootArray[m_rootArray[child]]; //replace parent with grandparent
-            child = m_rootArray[child]; //replace child with its parent-turned-granparent
-        }
-        return child;
-    }
-
-
     //union by size
     //parentA is always < then parentB in later logic thanks to the swap
-    int Board::unionChains(int parentA, int parentB)
+    unsigned Board::unionChains(unsigned parentA, unsigned parentB)
     { 
         //'swap' instead of 'else' allows me to save clock cycles 
         //probably meaningless but makes me feel cool
         //for parents that is
-        if(m_sizeArray[parentA] > m_sizeArray[parentB]){
+        if(m_sizeArray[parentA] > m_sizeArray[parentB])
             std::swap(parentA,parentB);
-        } 
+        
         m_rootArray[parentA] = parentB;
 
         //path compression optimalization
-        int currentIndex = m_circularRingArray[parentA];
+        unsigned currentIndex = m_circularRingArray[parentA];
         do{
             m_rootArray[currentIndex] = parentB;
             currentIndex = m_circularRingArray[currentIndex];
@@ -441,21 +403,224 @@ namespace Go
         m_currentPlayerColor = (m_currentPlayerColor == Stone::Black) ? Stone::White : Stone::Black;
     }
     
+    /**
+     * Note:
+     *  For an empty field to be a true eye, it needs to satisify those conditions:
+     *      - all orthogonal neithbours are friends
+     *      - 
+     */
+    bool Board::isTrueEye(const unsigned index) const
+    {
+        //uint16_t neighbourCount = 0;
+        unsigned badFieldCount = 0;
+        bool hasWall = false;
+
+        const std::array<unsigned,4> orthogonalNeighbours = { 
+            index-m_boardSize, 
+            index+m_boardSize, 
+            index+1, 
+            index-1
+        };
+
+        const std::array<unsigned,4> diagonalNeighbours = {
+            index-m_boardSize-1,
+            index-m_boardSize+1,
+            index+m_boardSize-1,
+            index+m_boardSize+1
+        };
+
+        for(const unsigned neighbour : orthogonalNeighbours)
+        {
+            if(m_board[neighbour].stone == Stone::Wall)
+                hasWall = true;
+            else if(m_board[neighbour].stone != m_currentPlayerColor)
+                return false;
+        }
+
+        Stone enemyStoneColor = m_currentPlayerColor == Stone::White ? Stone::Black : Stone::White;
+        unsigned maxBadFields = hasWall ? 0 : 1;
+
+        for(const unsigned neighbour : diagonalNeighbours)
+            if(m_board[neighbour].stone == enemyStoneColor)
+                if(++badFieldCount > maxBadFields)
+                    return false;
+
+        return true;
+    }
+
+    bool Board::tryAtariEscape()
+    {
+        if(m_lastPlayedIndex != 0 && !m_board[m_lastPlayedIndex].isEmpty())
+        {
+            //chech if there's a chain with only 1 liberty
+            //bordering last placed enemy stone
+            bool friendInDanger = false;
+            //check if we can save chain in danger
+            bool saveOrCapture = false;
+            unsigned lastLiberty = 0;
+            //uint16_t endangaredRoot = 0;
+    
+            Stone enemyStoneColor = m_currentPlayerColor == Stone::White ? Stone::Black : Stone::White;
+    
+            const std::array<unsigned,4> orthogonalNeighbours = { 
+                m_lastPlayedIndex-m_boardSize, 
+                m_lastPlayedIndex+m_boardSize, 
+                m_lastPlayedIndex+1, 
+                m_lastPlayedIndex-1
+            };
+    
+            //scan neighbours of last placed enemy stone
+            for(const unsigned neighbour : orthogonalNeighbours)
+            {
+                if(m_board[neighbour].stone == m_currentPlayerColor)
+                {
+                    unsigned neighbourRoot = findRoot(neighbour);
+                    //if chains has only one liberty - its in danger, mark flag and break the loop
+                    if(m_libertyArray[neighbourRoot].libertyCount() == 1)
+                    {
+                        friendInDanger = true;
+                        lastLiberty = m_libertyArray[neighbourRoot].atariBitLocation();
+                        //endangaredRoot = neighbourRoot;
+                        break;
+                    }
+                }
+            }
+    
+            if(friendInDanger && !isTrueEye(lastLiberty))
+            {
+                //neighbours of chain's last liberty
+                const std::array<unsigned,4> orthogonalNeighbours = { 
+                    lastLiberty-m_boardSize, 
+                    lastLiberty+m_boardSize, 
+                    lastLiberty+1, 
+                    lastLiberty-1
+                };
+    
+                //number of potential liberties that a move here will yeld
+                //uint16_t potentialLiberties = 0;
+
+                LibertyBitset potentialLiberties{};
+    
+                //small array to remember seen chains,
+                //mainly to avoid adding liberties twice
+                //if we see two or more stones of one chain
+                for(const unsigned neighbour : orthogonalNeighbours)
+                {
+                    //if neighbour field is empty, we add a liberty
+                    if(m_board[neighbour].stone == Stone::None)
+                        potentialLiberties.setLiberty(neighbour);
+                    //if we find a friend...
+                    else if(m_board[neighbour].stone == m_currentPlayerColor)
+                    {
+                        unsigned neighbourRoot = findRoot(neighbour);
+                        //sums liberties with the target
+                        //becouse we OR bitsets, we don't have to worry about counting liberties twice
+                        potentialLiberties.sumLibertiesWith(m_libertyArray[neighbourRoot]);
+                    }
+                    
+                    //if we find an enemy...
+                    else if(m_board[neighbour].stone == enemyStoneColor)
+                    {
+                        unsigned enemyRoot = findRoot(neighbour);
+
+                        //find any root that has only one liberty left
+                        //and thus playing on this liberty would result in its capture
+                        if((m_libertyArray[enemyRoot].libertyCount() - 1) == 0)
+                        {
+                            saveOrCapture = true;
+                            break;
+                        }
+                    }
+                }
+                //remove 1 liberty taken by placing a stone on lastLiberty index
+                potentialLiberties.clearLiberty(lastLiberty);
+                if(potentialLiberties.libertyCount() >= 2)
+                    saveOrCapture = true;
+            }
+            //if placing stone on lastLiberty lets us save a chain
+            //skip randomizer and place it there
+            if(saveOrCapture && tryPlacingStone(lastLiberty))
+                return true;
+        }
+        //if not atari defence is possible return false
+        return false;
+    }
+
+    bool Board::tryNakadeMove()
+    {
+        //if nakade has been found try playing it
+        if(m_nakadeMiddleStoneIndex != 0)
+        {
+            m_nakadeMiddleStoneIndex = 0;
+            if(tryPlacingStone(m_nakadeMiddleStoneIndex))
+                return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Note on 'thread_local'
+     *    - thread local functions identically to a static variable inside a function, 
+     *      but the scope is limited to a current thread and not the function itself.
+     */
+    bool Board::tryRandomMove()
+    {
+        //pcg initialized with random_device as seed
+        //note to self: in modern cpp {} initialization is prefer to = or () in most cases
+        thread_local pcg32_fast rng { pcg_extras::seed_seq_from<std::random_device>{} };
+
+        //get random slot within the range of our m_emptyFieldArray
+        //each slot contains an index of an empty field
+        //std::uniform_int_distribution<uint16_t> range(0, m_emptyFieldCount - 1);
+        unsigned currentSlot = rng(m_emptyFieldCount);
+        //translate slot to board index
+        unsigned currentIndex = m_emptyFieldArray[currentSlot];
+
+        unsigned startSlot = currentSlot;
+        do{
+            if(!isTrueEye(currentIndex) && tryPlacingStone(currentIndex))
+                return true;
+            //if the stone cannot be placed, move to the next free index
+            currentSlot = (currentSlot + 1) % m_emptyFieldCount;
+            currentIndex = m_emptyFieldArray[currentSlot];
+        } while(startSlot != currentSlot);
+
+        //no posible moves
+        return false;
+    }
 
 
+    bool Board::tryPlacingRandomStone()
+    {
+        //no available moves safeguard
+        if(m_emptyFieldCount == 0)
+            return false;
 
+        //check atari relfex 
+        if(tryAtariEscape())
+            return true;
 
+        if(tryNakadeMove())
+            return true;
 
+        if(tryRandomMove())
+            return true;
 
-
-
+        //if no move can be placed change player
+        changePlayer();
+        m_previousHash = 0;
+        m_lastPlayedIndex = 0;
+        //return false if no more stone can be placed
+        return false;
+    }
 
     
     /**
      * todo
      *      wrzucic gdzies indziej niz board.cc
      */
-    void Board::printBoardState() const
+    void Board::printBoardState(bool verbose) const
     {
         int spaceCounter = 0;
         int indexCntr = 0;
@@ -478,32 +643,55 @@ namespace Go
             indexCntr++;
         }
         std::cout << std::endl;
-        printStats();
+        if(verbose)
+            printStats();
     }
 
-    void Board::printDataArray(const std::array<int16_t,MAX_BOARD_AREA>& array) const
+    void Board::printEmptys(const auto& array) const
     {
         int cntr = 0;
-        for(const int i : array)
+        for(size_t i = 0; i < m_emptyFieldCount; i++)
         {
-            if(cntr == 21){
+            if(cntr == 19){
                 cntr = 0;
                 std::cout << '\n';
             }
             cntr++;
-            std::cout << i << " ";
+            printf("%4d",m_emptyFieldArray[i]);
+            // std::cout << m_emptyFieldArray[i] << " ";
+        }
+        std::cout << '\n';
+    }
+
+
+    void Board::printDataArray(const auto& array, int breakCntr) const
+    {
+        int cntr = 0;
+        for(const auto i : array)
+        {
+            if(cntr == breakCntr){
+                cntr = 0;
+                std::cout << '\n';
+            }
+            cntr++;
+            printf("%4d",i);
+            //std::cout << i << " ";
         }
         std::cout << '\n';
     }
 
     void Board::printStats() const
     {
-        std::cout << "parent array: " << '\n';
+        std::cout << "parent array:\n";
         printDataArray(m_rootArray);
-        std::cout << "size array: " << '\n';
+        std::cout << "size array:\n";
         printDataArray(m_sizeArray);
-        std::cout << "ring array: " << '\n';
+        std::cout << "ring array:\n";
         printDataArray(m_circularRingArray);
+        std::cout << "empty field array:\n";
+        printEmptys(m_emptyFieldArray);
+        std::cout << "empty field array map:\n";
+        printDataArray(m_emptyFieldArrayMap);
 }
 
 

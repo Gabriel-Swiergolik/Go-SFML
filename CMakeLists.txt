@@ -7,6 +7,7 @@ project(Go_SFML LANGUAGES CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+#fetch SFML
 include(FetchContent)
 FetchContent_Declare(SFML
     GIT_REPOSITORY https://github.com/SFML/SFML.git
@@ -16,28 +17,59 @@ FetchContent_Declare(SFML
     SYSTEM)
 FetchContent_MakeAvailable(SFML)
 
-add_executable(main)
+#fetch doctest
+set(DOCTEST_VERSION v2.4.11)
+FetchContent_Declare(doctest
+    URL  https://raw.githubusercontent.com/doctest/doctest/${DOCTEST_VERSION}/doctest/doctest.h
+    DOWNLOAD_NO_EXTRACT TRUE
+)
+FetchContent_MakeAvailable(doctest)
+set(DOCTEST_INCLUDE_DIR ${doctest_SOURCE_DIR})
 
-target_sources(main
-    PRIVATE
-        src/main.cc
+#fetch PCG
+FetchContent_Declare(pcg_cpp
+    GIT_REPOSITORY      https://github.com/imneme/pcg-cpp.git
+    GIT_TAG master    
+)
+FetchContent_MakeAvailable(pcg_cpp)
+
+#pcg segment
+add_library(pcg_cpp INTERFACE)    
+target_include_directories(pcg_cpp
+    INTERFACE
+        ${pcg_cpp_SOURCE_DIR}/include
 )
 
-target_compile_features(main 
+#Logic segment
+add_library(GoLogic)
+target_sources(GoLogic
     PRIVATE
-        cxx_std_17
+        src/Logic/Core/Board.cc
+        src/Logic/Analysis/MonteCarloSimulation.cc
+    PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS
+            include
+        FILES
+            include/Common.h
+            include/Logic/Core/Board.h
+            include/Logic/Analysis/MonteCarloSimulation.h
+            include/Logic/Core/LibertyBitset.h
+            include/Logic/Core/SplitMix.h
+            include/Logic/Core/ZobristHash.h
+)
+target_link_libraries(GoLogic
+    PUBLIC
+        pcg_cpp
 )
 
-#Defining subfiles
-add_library(Headers)
-
-target_sources(Headers
+#Graphic segment
+add_library(GoUI)
+target_sources(GoUI
     PRIVATE
         src/Graphic/BoardPainter.cc
         src/Graphic/GameGeometry.cc
-        src/Logic/Core/Board.cc
         src/Controllers/GameController.cc
-        src/Logic/Analysis/MonteCarloSimulation.cc
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS
@@ -45,26 +77,60 @@ target_sources(Headers
         FILES
             include/Graphic/BoardPainter.h
             include/Graphic/GameGeometry.h
-            include/Logic/Core/Board.h
-            include/Logic/Core/LibertyBitset.h
-            include/Logic/Core/SplitMix.h
-            include/Logic/Core/ZobristHash.h
             include/Controllers/GameController.h
-            include/Logic/Analysis/MonteCarloSimulation.h
 )
-
-target_link_libraries(Headers
+target_link_libraries(GoUI
     PUBLIC
         sfml-graphics
+        pcg_cpp
 )
 
+#main segment
+add_executable(main)
+target_sources(main
+    PRIVATE
+        src/main.cc
+)
 target_link_libraries(main 
     PRIVATE
-        sfml-graphics
-        Headers
+        GoUI
+        GoLogic
 )
-add_compile_options(-D_GLIBCXX_ASSERTIONS)
+target_compile_options(main PRIVATE -Wall -Wextra -Wpedantic -O3)
+
+#tests
+add_executable(unit_tests)
+target_sources(unit_tests
+    PRIVATE
+        tests/main_test.cc
+        tests/Logic/Core/Board_test.cc    
+)
+target_include_directories(unit_tests
+    PRIVATE
+        ${DOCTEST_INCLUDE_DIR}
+)
+target_link_libraries(unit_tests
+    PRIVATE
+        GoUI
+        GoLogic
+)
+
+add_executable(debug)
+target_sources(debug
+    PRIVATE
+        src/main.cc
+)
+target_link_libraries(debug 
+    PRIVATE
+        GoUI
+        GoLogic
+)
+target_compile_options(debug PRIVATE -Wall -Wextra -Wpedantic -ggdb -fsanitize=address)
+target_link_options(debug PRIVATE -fsanitize=address)
+
+
+#vs-code workaround
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT main)
-
-
+#for debug, checks bounds
+#add_compile_options(-D_GLIBCXX_ASSERTIONS)
 
