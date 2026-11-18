@@ -1,9 +1,11 @@
 #pragma once
 
-#include <cmath>
-#include <algorithm>
 #include "Common.h"
+#include <SFML/Graphics.hpp>
+#include <cmath>
 
+
+//this whole class must go
 namespace Go
 {
     class GameGeometry
@@ -15,8 +17,11 @@ namespace Go
     
     public:
         GameGeometry(float cellSize, float margin, int boardSize);
+        GameGeometry() = default;
     
-        Coordinate pixelsToCoordinates(int px, int py) const; 
+        Coordinate pixelsToCoordinates(const sf::RenderWindow& window) const;
+        //Coordinate pixelsToCoordinates(sf::Vector2i cords) const;
+        //Coordinate pixelsToCoordinates(int px, int py) const; 
         float getCellSize() const;
         float getMargin() const;
         float getBoardSize() const;

@@ -4,20 +4,15 @@
 #include "LibertyBitset.h"
 #include <array>
 #include <cstdint>
-
-//#include <iostream>
-//#include <cmath>
-//#include <random>
-//#include "pcg_random.hpp"
-
-
+#include <vector>
+#include <memory>
 
 namespace Go
 {
     struct Score
     {   
-        float White;
-        float Black;
+        float whitePoints{6.5f};
+        float blackPoints{0.0f};
     };
     
     /**
@@ -45,7 +40,6 @@ namespace Go
         Simulation
     };
     
-     // Prawdopodobnie potrzebny refactor //
     
     /**
      * Obiekt:
@@ -53,44 +47,41 @@ namespace Go
      * Rola:
      *      przechowuje stany planszy
      *      odpowiada za operacja logiczne na planszy
-     */
-    
-     // Prawdopodobnie potrzebny refactor //
-    
+     */    
     class Board
     {
     private:
+        //array holding liberty bitsets of each element
+        //big boy, 56*441 -> 24,696KB, will gobble up majorty of L1 cache (usually 32KB i think)
+        std::array<LibertyBitset, MAX_BOARD_AREA> m_libertyArray {};
         //array holding root index of each element
         std::array<uint16_t, MAX_BOARD_AREA> m_rootArray{};
         //array holding chain size of each root
         std::array<uint16_t, MAX_BOARD_AREA> m_sizeArray{};
         //array holding index of the next stone of a given element
         std::array<uint16_t, MAX_BOARD_AREA> m_circularRingArray{};
-        //array holding liberty bitsets of each element
-        //big boy, 56*441 -> 24,696KB, will gobble up majorty of L1 cache (usually 32KB i think)
-        std::array<LibertyBitset, MAX_BOARD_AREA> m_libertyArray {};
         //array holding board data
         std::array<Intersection, MAX_BOARD_AREA> m_board{};
-        //array holding indexes of empty fields, used during random move search
-        std::array<uint16_t, MAX_PLAYABLE_SIZE*MAX_PLAYABLE_SIZE> m_emptyFieldArray;     int16_t m_emptyFieldCount{0};
         //reverse-lookup table for m_emptyFieldArray
         //in practice it allows us to translate m_boardIndex(21x21) to m_emptyFieldArray index (19x19)
         //terribly confusing, I know
         std::array<uint16_t, MAX_BOARD_AREA> m_emptyFieldArrayMap;
+        //array holding indexes of empty fields, used during random move search
+        std::array<uint16_t, MAX_PLAYABLE_SIZE*MAX_PLAYABLE_SIZE> m_emptyFieldArray;     int16_t m_emptyFieldCount{0};
 
-        unsigned m_playSize{0};
-        unsigned m_boardSize{0};
         uint64_t m_currentHash{0};
         uint64_t m_previousHash{0};
-
-        Stone m_currentPlayerColor;
-        Score m_score;  
+        Score m_score;
+        unsigned m_playSize{0};
+        unsigned m_boardSize{0};
 
         unsigned m_lastPlayedIndex{0};
         unsigned m_nakadeMiddleStoneIndex{0};
 
         //will be static variable in a function, for now its here
-        unsigned m_passCounter{0};
+        uint8_t m_passCounter{0};
+
+        Stone m_currentPlayerColor;
 
         //unionFind helpers
         //union chains and returns winning root's index
@@ -110,9 +101,18 @@ namespace Go
         bool tryNakadeMove();
         bool tryRandomMove();
 
+        //placing stone logic
+        bool tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, std::shared_ptr<SoundContext> soundContext = nullptr);
+
+        void addPoints(float points, Stone player);
+
+        void calculateFieldValue(std::array<bool, MAX_BOARD_AREA>& visitedArray, const std::array<Intersection, MAX_BOARD_AREA>& scoreBoard, const std::unsigned_integral auto startIndex);
+        //void changePlayer() { m_currentPlayerColor = m_currentPlayerColor == Stone::White ? Stone::Black : Stone::White; }
+
     
     public:
         Board(const unsigned playSize);
+        Board() = default;
     
         unsigned getBoardSize() const { return m_boardSize; }
         const std::array<Intersection, MAX_BOARD_AREA>& getBoard() const { return m_board; }
@@ -129,40 +129,24 @@ namespace Go
         bool isLegal(unsigned index) const;
         bool isLegal(Coordinate coordinates) const;
 
-        //maybe private? should be used only within this class anyway
-
-        //this output is an ugly hack
-        //todo: 
-        //          ask supervisor about it
-        //          class parameter vs pointer
-        //thought:  maybe move them to the montecarlo class?
-        //          though I'd have to spam getters from the board
-        //          maybe not that stupid
-        // template <MoveContext context = MoveContext::Player>
-        // bool tryPlacingStone(const uint16_t sourceIndex, uint16_t* nakadeOutput = nullptr, uint16_t* lastPlayedOut = nullptr);
-
-        bool tryPlacingStone(const unsigned sourceIndex);
-        void placeStone(unsigned index);
+        bool placeStone(Coordinate coordinates, std::shared_ptr<SoundContext> soundContext);
 
         void changePlayer();
 
         bool tryPlacingRandomStone();
+        std::vector<int> identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray);
+
+        void playerPass();
+        bool bothPlayersPassed();
+        void calculateFinalScore(const std::vector<int>& deadStones);
         
         //test function
         void printBoardState(bool verbose = false) const;
+        void printScore() const;
         void printEmptys(const auto& array) const;
         void printDataArray(const auto& array, int breakCntr = 21) const;
         void printStats() const;
 
-
-        //Depreciated
-        // std::vector<Intersection> getBoardState() const;
-        // void setBoardState(const std::vector<Intersection>& newBoardState);
-        // Stone getStone(Coordinate coordinates) const;
-        // void setPreviousBoardState(std::vector<Intersection> boardState);
-        // std::vector<Intersection> getPreviousBoardState() const;
-        // void setStone(Coordinate coordinates, Stone color);
-        // Group floodFill(Coordinate startCoordinates, Stone groupColor) const;
     };
 }
 

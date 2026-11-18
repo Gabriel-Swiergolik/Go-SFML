@@ -6,19 +6,29 @@
 
 namespace Go
 {
+    enum class SimulationState
+    {
+        Idle,
+        Running,
+        Finished,
+        AwaitingInput
+    };
     //using futureOutputArray = std::future<std::array<float,MAX_BOARD_AREA>>;
 
     class MonteCarloSimulation
     {
     private:
-        Board m_board;
+        const Board& m_board;
 
+        //std::atomic<bool> m_isFinished{false};
+
+        std::array<float, MAX_BOARD_AREA> m_ownershipProbabilityArray{};
+        std::array<int,MAX_BOARD_AREA> m_removedStonesIndexesArray{}; 
+
+        SimulationState m_state{SimulationState::Idle};
         unsigned m_batchCount{0};
         unsigned m_threadLoad{0};
         unsigned m_maxThreads{0};
-        std::atomic<bool> m_isFinished{false};
-
-        std::array<float, MAX_BOARD_AREA> m_ownershipProbabilityArray{};
 
         void runSimulation(std::array<int,MAX_BOARD_AREA>& localOwnershipArray); 
         void calculateProbabilityArray(std::vector<std::array<int,MAX_BOARD_AREA>>& simulationResults);
@@ -42,12 +52,17 @@ namespace Go
         }
 
         const std::array<float, MAX_BOARD_AREA>& getOwnershipProbabilityArray() const { return m_ownershipProbabilityArray; }
-        void setFinishFlag(bool flag) { m_isFinished = flag; }
-
-        bool isFinished() const { return m_isFinished; } 
-
+        // std::array<int,MAX_BOARD_AREA> getRemovedStonesInfo();
+        // void locateRemovedStones();
+        // void setFinishFlag(bool flag) { m_isFinished = flag; }
+        // bool isFinished() const { return m_isFinished; } 
         void initializeSimulation();
+        void setSimulationState(const SimulationState state) { m_state = state; }
+        SimulationState getSimulationState() const { return m_state; }
 
+
+
+        //to do: yeet out of header
         void printResult(int breakCntr) const 
         { 
             int cntr = 0;

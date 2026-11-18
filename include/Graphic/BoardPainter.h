@@ -3,6 +3,8 @@
 #include "Graphic/GameGeometry.h"
 #include "Logic/Core/Board.h"
 #include <SFML/Graphics.hpp>
+#include "Graphic/GoShapes/XShape.h"
+
 
 
 namespace Go
@@ -19,15 +21,18 @@ namespace Go
         std::vector<sf::Vector2f> m_hoshiPositions;
         sf::CircleShape m_stoneShape;
         sf::RectangleShape m_boardShape;
+        Go::XShape m_xShape;
     
         void drawLines();
         void drawHoshi(); 
     
     public:
         BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry);
+        BoardPainter() = default;
     
         void drawStoneHighlight(Stone currentPlayer);
         void drawStone(int index);
+        void markDeadStones(std::vector<int> deadStones);
         void drawBoard();
         
     };

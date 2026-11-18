@@ -11,6 +11,8 @@ namespace Go
 
     void MonteCarloSimulation::initializeSimulation()
     {
+        m_state = SimulationState::Running;
+
         std::vector<std::array<int,MAX_BOARD_AREA>> simulationResults(m_maxThreads);
         std::vector<std::thread> threads;
         threads.reserve(m_maxThreads - 1);
@@ -25,7 +27,8 @@ namespace Go
         for(auto& thread : threads)
             thread.join();
 
-        calculateProbabilityArray(simulationResults);        
+        calculateProbabilityArray(simulationResults);     
+        m_state = SimulationState::Finished;   
         printResult(m_board.getBoardSize());
     }
 
@@ -39,7 +42,6 @@ namespace Go
         for(size_t i = 0; i < MAX_BOARD_AREA; i++)
             m_ownershipProbabilityArray[i] *= reciprocal;
 
-        m_isFinished = true;
     }
 
 
@@ -112,10 +114,8 @@ namespace Go
                         break;
                 }
             }
-
             std::osyncstream(std::cout) << "[Thread id: " << std::this_thread::get_id() << "]: sim nr. " << sim + 1 << " done.\n";
         }
         localOwnershipArray = localCounts;
     }
-
 }

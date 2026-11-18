@@ -10,25 +10,32 @@ namespace Go
         int boardSize = m_gameGeometry.getBoardSize();
         float cellSize = m_gameGeometry.getCellSize();
         float margin = m_gameGeometry.getMargin();
+        float stoneGap = 0.05 * cellSize;
     
+        /**
+         * Painting lines that make the grid of the board.
+         * Lines are aggregated in VortexArray, each line has x and y
+         */
         m_linesArray = sf::VertexArray(sf::Lines, m_gameGeometry.getBoardSize() * 4);
         for(int i = 0; i < boardSize; ++i)
         {
             float offset = i * cellSize;
             int baseIndex = i * 4;
     
+            /* vertical lines */
             m_linesArray[baseIndex + 0].position = {margin, margin + offset};
             m_linesArray[baseIndex + 1].position = {margin + (boardSize - 1) * cellSize, margin + offset};
     
+            /* horizontal lines */
             m_linesArray[baseIndex + 2].position = {margin + offset, margin};
             m_linesArray[baseIndex + 3].position = {margin + offset, margin + (boardSize - 1) * cellSize};
     
             for(int j = 0; j < 4; j++)
-                m_linesArray[baseIndex + j].color = sf::Color::Black;
+                m_linesArray[baseIndex + j].color = sf::Color(28, 21, 14,255);
         }
     
         m_hoshiShape = sf::CircleShape(3.f);  
-        m_hoshiShape.setFillColor(sf::Color::Black);
+        m_hoshiShape.setFillColor(sf::Color(28, 21, 14,255));
         m_hoshiShape.setOrigin(m_hoshiShape.getRadius(), m_hoshiShape.getRadius());
         std::vector<sf::Vector2f> relativeHoshiPoints;
         switch(boardSize)
@@ -61,9 +68,14 @@ namespace Go
                 margin + point.y * cellSize
             });
         }
-                                         
-        m_stoneShape = sf::CircleShape((m_gameGeometry.getCellSize() / 2) - 2);
+        
+        //radius of a stone is equal to cellsize - 5% of its size to create a gap
+        m_stoneShape = sf::CircleShape((cellSize / 2) - stoneGap);
         m_stoneShape.setOrigin(m_stoneShape.getRadius(), m_stoneShape.getRadius());
+
+        float xlength = 1.414f * (cellSize / 2 - stoneGap);
+        float xthickness = 2;
+        m_xShape = XShape(sf::Vector2f(xlength,xthickness));
     
         float boardPixelSize = (boardSize - 1) * cellSize + 2 * margin; 
         m_boardShape = sf::RectangleShape(sf::Vector2f(boardPixelSize, boardPixelSize));
@@ -89,12 +101,9 @@ namespace Go
     void BoardPainter::drawStoneHighlight(Stone currentPlayer)
     {
         currentPlayer == Stone::Black ? m_stoneShape.setFillColor(sf::Color(0, 0, 0, 128)) : m_stoneShape.setFillColor(sf::Color(255, 255, 255, 128));
-    
-        sf::Vector2i mousePosition = sf::Mouse::getPosition(m_window);
-    
-    
+        
         //Maybe do a function later?
-        Coordinate coordinates = m_gameGeometry.pixelsToCoordinates(mousePosition.x, mousePosition.y);
+        Coordinate coordinates = m_gameGeometry.pixelsToCoordinates(m_window);
         int index = m_board.convertCoordinatesToIndex(coordinates);
         //endComment
     
@@ -112,7 +121,7 @@ namespace Go
     void BoardPainter::drawStone(int index)
     {
         Stone logicStone = m_board.getStone(index);
-        logicStone == Stone::Black ? m_stoneShape.setFillColor(sf::Color::Black) : m_stoneShape.setFillColor(sf::Color::White);
+        logicStone == Stone::Black ? m_stoneShape.setFillColor(sf::Color(28, 21, 14,255)) : m_stoneShape.setFillColor(sf::Color::White);
     
         Coordinate coordinates = m_board.convertIndexToCoordinates(index);
         float cellSize = m_gameGeometry.getCellSize();
@@ -120,13 +129,25 @@ namespace Go
         m_stoneShape.setPosition(margin + coordinates.x * cellSize, margin + coordinates.y * cellSize);
         m_window.draw(m_stoneShape);
     }
+
+    void BoardPainter::markDeadStones(std::vector<int> deadStones)
+    {
+        for(const auto index : deadStones)
+        {
+            Coordinate coordinates = m_board.convertIndexToCoordinates(index);
+            float cellSize = m_gameGeometry.getCellSize();
+            float margin = m_gameGeometry.getMargin();
+            m_xShape.setPosition(margin + coordinates.x * cellSize, margin + coordinates.y * cellSize);
+            m_window.draw(m_xShape);
+        }
+    }
     
     void BoardPainter::drawBoard()
     {
         m_window.draw(m_boardShape);
     
-        this->drawLines();
-        this->drawHoshi();
+        drawLines();
+        drawHoshi();
     
         auto boardState = m_board.getBoard();
         for(int index = 0; index < boardState.size(); index++)

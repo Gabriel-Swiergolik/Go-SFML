@@ -17,6 +17,12 @@ namespace Go
         Wall,
     };
 
+    enum class SoundContext {
+        None,
+        PlaceStoneSound,
+        CaptureGroupSound
+    };
+
     struct Coordinate
     {
         uint8_t x;

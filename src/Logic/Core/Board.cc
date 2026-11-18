@@ -3,7 +3,9 @@
 #include "pcg_random.hpp"
 #include <iostream>
 #include <cmath>
+#include <queue>
 #include <random>
+#include <set>
 
 
 
@@ -92,7 +94,8 @@ namespace Go
     }
     
 
-    struct Board::Data{
+    struct Board::Data
+    {
             std::array<uint16_t,4> emptyNeighbours;      unsigned emptyCount = 0;
             std::array<uint16_t,4> friendlyRoots;        unsigned friendlyCount = 0;
             std::array<uint16_t,4> survivingEnemyRoots;  unsigned survivingCount = 0;
@@ -155,6 +158,7 @@ namespace Go
                 if(m_libertyArray[root].libertyCount() == 1)
                 {
                     bool visited = false;
+                    //check to avoid double deletions
                     for(size_t i = 0; i < data.capturedCount; i++)
                         if(data.capturedEnemyRoots[i] == root)
                         {
@@ -334,7 +338,7 @@ namespace Go
         m_lastPlayedIndex = sourceIndex;
     }
 
-    bool Board::tryPlacingStone(const unsigned sourceIndex)
+    bool Board::tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, std::shared_ptr<SoundContext> soundContext)
     {
         if(!isEmptyAt(sourceIndex))
             return false;
@@ -345,6 +349,16 @@ namespace Go
         //evaluate effect of move on its surrounding
         moveEvaluation(data, sourceIndex);
 
+
+        if(moveContext == MoveContext::Player)
+        {
+            if(data.capturedCount > 0)
+                *soundContext = SoundContext::CaptureGroupSound;
+            else
+                *soundContext = SoundContext::PlaceStoneSound;
+        }
+            
+
         //check data for suicide and ko violation
         if(!moveValidation(data, sourceIndex, enemyStoneColor))
             return false;
@@ -352,19 +366,33 @@ namespace Go
         //commit move changes it caused on the board
         moveCommit(data, sourceIndex, enemyStoneColor);
 
+        //add points to the current player if any stones were captured
+        if(moveContext == MoveContext::Player && data.totalCapturedStones > 0)
+            addPoints(data.totalCapturedStones, m_currentPlayerColor);
+
         changePlayer();
 
         return true;
     }
 
-    //passed index will never be wall, so no check
-    void Board::placeStone(unsigned index)
+    void Board::addPoints(float points, Stone player)
     {
-        if(!tryPlacingStone(index))
+        if(player == Stone::Black)
+            m_score.blackPoints += points;
+        else
+            m_score.whitePoints += points;
+    }
+
+    //passed index will never be wall, so no check
+    bool Board::placeStone(Coordinate coordinates, std::shared_ptr<SoundContext> soundContext)
+    {
+        int index = convertCoordinatesToIndex(coordinates);
+        if(!tryPlacingStone(index, MoveContext::Player, soundContext))
         {
             std::cerr << "error while placing a stone at index: " << index << '\n';
-            return;
+            return false;
         }
+        return true;
     }
     
     //union by size
@@ -539,7 +567,7 @@ namespace Go
             }
             //if placing stone on lastLiberty lets us save a chain
             //skip randomizer and place it there
-            if(saveOrCapture && tryPlacingStone(lastLiberty))
+            if(saveOrCapture && tryPlacingStone(lastLiberty, MoveContext::Simulation))
                 return true;
         }
         //if not atari defence is possible return false
@@ -549,10 +577,11 @@ namespace Go
     bool Board::tryNakadeMove()
     {
         //if nakade has been found try playing it
+        //nakade -> move that would prevent formation of enemy eye
         if(m_nakadeMiddleStoneIndex != 0)
         {
             m_nakadeMiddleStoneIndex = 0;
-            if(tryPlacingStone(m_nakadeMiddleStoneIndex))
+            if(tryPlacingStone(m_nakadeMiddleStoneIndex, MoveContext::Simulation))
                 return true;
         }
 
@@ -579,7 +608,7 @@ namespace Go
 
         unsigned startSlot = currentSlot;
         do{
-            if(!isTrueEye(currentIndex) && tryPlacingStone(currentIndex))
+            if(!isTrueEye(currentIndex) && tryPlacingStone(currentIndex, MoveContext::Simulation))
                 return true;
             //if the stone cannot be placed, move to the next free index
             currentSlot = (currentSlot + 1) % m_emptyFieldCount;
@@ -615,6 +644,148 @@ namespace Go
         return false;
     }
 
+    // std::vector<int> Board::identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray)
+    // {
+    //     std::vector<int> removedStones;
+    //     removedStones.reserve(10);
+
+    //     for(size_t i = 0; i < MAX_BOARD_AREA; i++)
+    //     {
+    //         if(probabilityArray[i] >= 0.60f && m_board[i].stone == Stone::White)
+    //         {
+    //             addPoints(1, Stone::Black);
+    //             m_board[i].stone = Stone::None;
+    //             removedStones.push_back(i);
+    //         }
+    //         else if(probabilityArray[i] <= -0.60f && m_board[i].stone == Stone::Black)
+    //         {
+    //             addPoints(1, Stone::White);
+    //             m_board[i].stone = Stone::None;
+    //             removedStones.push_back(i);
+    //         }
+    //     }
+    //     return removedStones;
+    // }
+
+    std::vector<int> Board::identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray)
+    {
+        std::vector<int> removedStones;
+        removedStones.reserve(10);
+
+        for(size_t i = 0; i < MAX_BOARD_AREA; i++)
+        {
+            if(probabilityArray[i] >= 0.60f && m_board[i].stone == Stone::White)
+            {
+                addPoints(1, Stone::Black);
+                removedStones.push_back(i);
+            }
+            else if(probabilityArray[i] <= -0.60f && m_board[i].stone == Stone::Black)
+            {
+                addPoints(1, Stone::White);
+                removedStones.push_back(i);
+            }
+        }
+        return removedStones;
+    }
+
+    void Board::playerPass()
+    {
+        m_passCounter++;
+        changePlayer();
+    }
+
+    bool Board::bothPlayersPassed() 
+    {
+        if(m_passCounter == 2)
+        {
+            m_passCounter = 0;
+            return true;
+        }
+        return false;
+    }
+
+    void Board::calculateFinalScore(const std::vector<int>& deadStones)
+    {
+        auto scoreBoard = m_board;
+
+        for(int index : deadStones)
+            scoreBoard[index].stone = Stone::None;
+
+        std::array<bool, MAX_BOARD_AREA> visitedArray{false};
+
+        for(unsigned i = 0; i < MAX_BOARD_AREA; i++)
+        {
+            if(visitedArray[i] == true)
+                continue;
+            else if(scoreBoard[i].stone == Stone::None)
+                calculateFieldValue(visitedArray, scoreBoard, i);
+        }
+        
+    }
+
+    //uses BFS
+    /**
+     * Note: It is impossible for startIndex to be signed in this configuration.
+     *       The template is used as a safeguard; should a signed integer be passed,
+     *       the program will throw.
+     */
+    template<std::unsigned_integral T_uint>
+    void Board::calculateFieldValue(std::array<bool, MAX_BOARD_AREA>& visitedArray, const std::array<Intersection, MAX_BOARD_AREA>& scoreBoard, const T_uint startIndex)
+    {
+        std::queue<unsigned> indexQueue;
+        bool seenWhite = false;
+        bool seenBlack = false;
+        //std::set<Stone> seenGroups;
+        Stone fieldOwner;
+        int points = 1;
+
+        //notes visited empty nodes and walls
+        //nodes occupied by a stone my border mutiple fields, thus they are not counted
+        visitedArray[startIndex] = true;
+        indexQueue.push(startIndex);
+
+        
+        while(!indexQueue.empty())
+        {
+            unsigned currentIndex = indexQueue.front();
+            indexQueue.pop();
+
+            std::array<unsigned,4> orthogonalNeighbours{
+                currentIndex - m_boardSize,
+                currentIndex + m_boardSize,
+                currentIndex - 1,
+                currentIndex + 1
+            };
+
+            for(const int neighbourIndex : orthogonalNeighbours)
+            {
+                Stone stoneColor = scoreBoard[neighbourIndex].stone;
+
+                //in theory, this should be impossible, as we always pass empty field index
+                //if(neighbourIndex < 0 || neighbourIndex >= MAX_BOARD_AREA)
+                    //continue;
+                if(visitedArray[neighbourIndex] == true)
+                    continue;
+                else if(stoneColor == Stone::Wall)
+                    visitedArray[neighbourIndex] = true;
+                else if(stoneColor == Stone::White)
+                    seenWhite = true;
+                else if(stoneColor == Stone::Black)
+                    seenBlack = true;
+                else
+                {
+                    visitedArray[neighbourIndex] = true;
+                    indexQueue.push(neighbourIndex);
+                    points++;
+                }
+            }
+        }
+
+        if(seenWhite && !seenBlack)
+            addPoints(static_cast<float>(points),Stone::White);
+        else if(!seenWhite && seenBlack)
+            addPoints(static_cast<float>(points),Stone::Black);
+    }
     
     /**
      * todo
@@ -643,8 +814,16 @@ namespace Go
             indexCntr++;
         }
         std::cout << std::endl;
+        printScore();
         if(verbose)
             printStats();
+    }
+
+    void Board::printScore() const
+    {
+        std::cout << "Points:\n";
+        std::cout << "White: " << m_score.whitePoints << '\n';
+        std::cout << "Black: " << m_score.blackPoints << '\n';
     }
 
     void Board::printEmptys(const auto& array) const
@@ -692,99 +871,5 @@ namespace Go
         printEmptys(m_emptyFieldArray);
         std::cout << "empty field array map:\n";
         printDataArray(m_emptyFieldArrayMap);
-}
-
-
-
-    //Depreciated
-    // std::vector<Intersection> Board::getBoardState() const
-    // {
-    //     return m_boardState;
-    // }
-    //Logic will never be handled by cords (I hope)
-    // Stone Board::getStone(Coordinate coordinates) const
-    // {
-    //     int index = this->convertCoordinatesToIndex(coordinates);
-    //     return m_board[index].stone;
-    // }
-    
-    /**
-     * Floodfill
-     * will be used later, during initial points calculations
-     */
-    // Group Board::floodFill(Coordinate startCoordinates, Stone groupColor) const
-    // {
-    //     //nie potrzebne
-    //     //int boardSize = this->getBoardSize();
-    
-    //     /**
-    //      * todo:
-    //      *      zastapic liberties int-em? 
-    //      *      done
-    //      */
-    //     std::vector<bool> visited(m_boardSize*m_boardSize, false);
-    //     std::vector<Coordinate> group;
-    //     //std::set<Coordinate> liberties;
-    //     int libertiesCount = 0;
-    //     std::queue<Coordinate> queue;
-    
-    //     int startIndex = convertCoordinatesToIndex(startCoordinates);
-    //     visited[startIndex] = true;
-    //     queue.push(startCoordinates);
-    //     group.push_back(startCoordinates);
-        
-    //     while(!queue.empty())
-    //     {
-    //         Coordinate currentStoneCoordinates = queue.front();
-    //         queue.pop();
-    
-    
-    //         for(const auto& direction : DIRECTIONS)
-    //         {
-    //             Coordinate neighbourCoordinates = {currentStoneCoordinates.x + direction.x, currentStoneCoordinates.y + direction.y};
-    
-    //             //jezeli sciana, pomin
-    //             if(!isLegal(neighbourCoordinates))
-    //                 continue;
-    
-    //             Stone neighbourColor = getStone(neighbourCoordinates);
-    //             int index = convertCoordinatesToIndex(neighbourCoordinates);
-    
-    //             if(neighbourColor == groupColor && !visited[index])
-    //             {
-    //                 visited[index] = true;
-    //                 group.push_back(neighbourCoordinates);
-    //                 queue.push(neighbourCoordinates);
-    //             }
-    //             else if(neighbourColor == Stone::None)
-    //             {
-    //                 //liberties.insert(neighbourCoordinates);
-    //                 libertiesCount++;
-    //             }
-    //         }
-    //     }
-    //     //return {(int)liberties.size(), stones};
-    //     return {libertiesCount, group};
-    // }
-    //Logic will never be handled by cords (I hope)
-    // void Board::setStone(Coordinate coordinates, Stone color)
-    // {
-    //     int index = this->convertCoordinatesToIndex(coordinates);
-    //     m_board[index].stone = color;
-    // }
-    
-    // void Board::setPreviousBoardState(std::vector<Intersection> boardState)
-    // {
-    //     m_previousBoardState = boardState;
-    // }
-    
-    // std::vector<Intersection> Board::getPreviousBoardState() const
-    // {
-    //     return m_previousBoardState;
-    // }
-    // Depreciated
-    // void Board::setBoardState(const std::vector<Intersection>& newBoardState)
-    // {
-    //     m_boardState = newBoardState;
-    // }
+    }
 }

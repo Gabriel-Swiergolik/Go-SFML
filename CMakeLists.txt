@@ -69,7 +69,6 @@ target_sources(GoUI
     PRIVATE
         src/Graphic/BoardPainter.cc
         src/Graphic/GameGeometry.cc
-        src/Controllers/GameController.cc
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS
@@ -77,7 +76,9 @@ target_sources(GoUI
         FILES
             include/Graphic/BoardPainter.h
             include/Graphic/GameGeometry.h
-            include/Controllers/GameController.h
+            include/Graphic/GoShapes/XShape.h
+            include/Graphic/GoShapes/Button.h
+            include/Graphic/UIManager.h
 )
 target_link_libraries(GoUI
     PUBLIC
@@ -85,17 +86,37 @@ target_link_libraries(GoUI
         pcg_cpp
 )
 
+add_library(GoSound)
+target_sources(GoSound
+    PRIVATE
+        src/Sound/SoundPlayer.cc
+    PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS
+            include
+        FILES
+            include/Sound/SoundPlayer.h
+)
+target_link_libraries(GoSound
+    PUBLIC
+        sfml-audio
+)
+
 #main segment
 add_executable(main)
 target_sources(main
     PRIVATE
         src/main.cc
+        include/main.h
+        
 )
 target_link_libraries(main 
     PRIVATE
         GoUI
         GoLogic
+        GoSound
 )
+
 target_compile_options(main PRIVATE -Wall -Wextra -Wpedantic -O3)
 
 #tests
@@ -113,6 +134,7 @@ target_link_libraries(unit_tests
     PRIVATE
         GoUI
         GoLogic
+        GoSound
 )
 
 add_executable(debug)
@@ -124,9 +146,19 @@ target_link_libraries(debug
     PRIVATE
         GoUI
         GoLogic
+        GoSound
 )
 target_compile_options(debug PRIVATE -Wall -Wextra -Wpedantic -ggdb -fsanitize=address)
 target_link_options(debug PRIVATE -fsanitize=address)
+
+# file(ARCHIVE_CREATE
+#     OUTPUT "go.zip"
+#     PATHS 
+#         "${CMAKE_CURRENT_SOURCE_DIR}/build/bin/main"
+#         "${CMAKE_CURRENT_SOURCE_DIR}"
+#     FORMAT "zip")
+
+
 
 
 #vs-code workaround
