@@ -114,7 +114,7 @@ namespace Go
                         break;
                 }
             }
-            std::osyncstream(std::cout) << "[Thread id: " << std::this_thread::get_id() << "]: sim nr. " << sim + 1 << " done.\n";
+            //std::osyncstream(std::cout) << "[Thread id: " << std::this_thread::get_id() << "]: sim nr. " << sim + 1 << " done.\n";
         }
         localOwnershipArray = localCounts;
     }

@@ -30,9 +30,9 @@ namespace Go
         BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry);
         BoardPainter() = default;
     
-        void drawStoneHighlight(Stone currentPlayer);
+        void drawStoneHighlight(Stone currentPlayer, const sf::Vector2i mousePos);
         void drawStone(int index);
-        void markDeadStones(std::vector<int> deadStones);
+        void markDeadStones(const std::vector<int>& deadStones);
         void drawBoard();
         
     };

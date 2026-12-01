@@ -7,9 +7,6 @@
 #include <random>
 #include <set>
 
-
-
-
 namespace Go 
 {
     /**
@@ -35,16 +32,16 @@ namespace Go
         //improvised bound-check, to be refactored
         if(!(playSize == 9) && !(playSize == 13) && !(playSize == 19))
         {
-            std::cerr << "Invalid playSize" << '\n';
-            return;
+            throw std::runtime_error("Invalid playSize!");
         }
     
         //black always starts first
         m_currentPlayerColor = Stone::Black;
         m_playSize = playSize;
         m_boardSize = playSize + 2;
+        m_boardArea = m_boardSize * m_boardSize;
 
-        for(size_t i = 0; i < m_boardSize*m_boardSize; i++)
+        for(size_t i = 0; i < m_boardArea; i++)
         {
             unsigned rowIndex = i / m_boardSize;
             unsigned columnIndex = i - ((m_boardSize) * rowIndex);
@@ -71,27 +68,27 @@ namespace Go
     //is it even used?
     Coordinate Board::convertIndexToCoordinates(unsigned index) const
     {
-        uint8_t y = index / m_boardSize;
-        uint8_t x = index - ((m_boardSize) * y);
+        unsigned y = index / m_boardSize;
+        unsigned x = index - ((m_boardSize) * y);
     
-        return {x-1, y-1};
+        return {x-1u, y-1u};
     }
     
     //checks if move is within bounds
     //never used?
-    bool Board::isLegal(unsigned index) const
-    {
-        unsigned rowIndex = index / m_boardSize;
-        unsigned columnIndex = index - ((m_boardSize) * rowIndex);
+    // bool Board::isLegal(unsigned index) const
+    // {
+    //     unsigned rowIndex = index / m_boardSize;
+    //     unsigned columnIndex = index - ((m_boardSize) * rowIndex);
 
-        return rowIndex > 0 && columnIndex > 0 && rowIndex < m_boardSize-1 && columnIndex < m_boardSize-1;
-    }
+    //     return rowIndex > 0 && columnIndex > 0 && rowIndex < m_boardSize-1 && columnIndex < m_boardSize-1;
+    // }
     
-    //checks if move is within bounds (cord version)
-    bool Board::isLegal(Coordinate coordinates) const
-    {
-        return coordinates.x >= 0 && coordinates.y >= 0 && coordinates.x < m_boardSize  && coordinates.y < m_boardSize ;
-    }
+    // //checks if move is within bounds (cord version)
+    // bool Board::isLegal(Coordinate coordinates) const
+    // {
+    //     return coordinates.x >= 0 && coordinates.y >= 0 && coordinates.x < m_boardSize  && coordinates.y < m_boardSize ;
+    // }
     
 
     struct Board::Data
@@ -338,7 +335,7 @@ namespace Go
         m_lastPlayedIndex = sourceIndex;
     }
 
-    bool Board::tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, std::shared_ptr<SoundContext> soundContext)
+    bool Board::tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, MoveResult* moveResult)
     {
         if(!isEmptyAt(sourceIndex))
             return false;
@@ -353,9 +350,9 @@ namespace Go
         if(moveContext == MoveContext::Player)
         {
             if(data.capturedCount > 0)
-                *soundContext = SoundContext::CaptureGroupSound;
+                *moveResult = MoveResult::Captured;
             else
-                *soundContext = SoundContext::PlaceStoneSound;
+                *moveResult = MoveResult::Placed;
         }
             
 
@@ -384,15 +381,24 @@ namespace Go
     }
 
     //passed index will never be wall, so no check
-    bool Board::placeStone(Coordinate coordinates, std::shared_ptr<SoundContext> soundContext)
+    MoveResult Board::placeStone(Coordinate coordinates)
     {
+        //may god forgive me for what I am about to do here
+        MoveResult moveResult = MoveResult::Invalid;
+
         int index = convertCoordinatesToIndex(coordinates);
-        if(!tryPlacingStone(index, MoveContext::Player, soundContext))
+        if(!tryPlacingStone(index, MoveContext::Player, &moveResult))
         {
             std::cerr << "error while placing a stone at index: " << index << '\n';
-            return false;
+            return MoveResult::Invalid;
         }
-        return true;
+
+        //move has been mad
+        m_passCounter = 0;
+        m_lastPlayedIndex = 0;
+        m_previousHash = m_currentHash;
+        
+        return moveResult;
     }
     
     //union by size
@@ -580,9 +586,12 @@ namespace Go
         //nakade -> move that would prevent formation of enemy eye
         if(m_nakadeMiddleStoneIndex != 0)
         {
-            m_nakadeMiddleStoneIndex = 0;
             if(tryPlacingStone(m_nakadeMiddleStoneIndex, MoveContext::Simulation))
+            {
+                m_nakadeMiddleStoneIndex = 0;
                 return true;
+            }
+            m_nakadeMiddleStoneIndex = 0;
         }
 
         return false;
@@ -644,35 +653,12 @@ namespace Go
         return false;
     }
 
-    // std::vector<int> Board::identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray)
-    // {
-    //     std::vector<int> removedStones;
-    //     removedStones.reserve(10);
-
-    //     for(size_t i = 0; i < MAX_BOARD_AREA; i++)
-    //     {
-    //         if(probabilityArray[i] >= 0.60f && m_board[i].stone == Stone::White)
-    //         {
-    //             addPoints(1, Stone::Black);
-    //             m_board[i].stone = Stone::None;
-    //             removedStones.push_back(i);
-    //         }
-    //         else if(probabilityArray[i] <= -0.60f && m_board[i].stone == Stone::Black)
-    //         {
-    //             addPoints(1, Stone::White);
-    //             m_board[i].stone = Stone::None;
-    //             removedStones.push_back(i);
-    //         }
-    //     }
-    //     return removedStones;
-    // }
-
     std::vector<int> Board::identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray)
     {
         std::vector<int> removedStones;
         removedStones.reserve(10);
 
-        for(size_t i = 0; i < MAX_BOARD_AREA; i++)
+        for(size_t i = 0; i < m_boardArea; i++)
         {
             if(probabilityArray[i] >= 0.60f && m_board[i].stone == Stone::White)
             {
@@ -713,7 +699,7 @@ namespace Go
 
         std::array<bool, MAX_BOARD_AREA> visitedArray{false};
 
-        for(unsigned i = 0; i < MAX_BOARD_AREA; i++)
+        for(unsigned i = 0; i < m_boardArea; i++)
         {
             if(visitedArray[i] == true)
                 continue;
@@ -729,8 +715,7 @@ namespace Go
      *       The template is used as a safeguard; should a signed integer be passed,
      *       the program will throw.
      */
-    template<std::unsigned_integral T_uint>
-    void Board::calculateFieldValue(std::array<bool, MAX_BOARD_AREA>& visitedArray, const std::array<Intersection, MAX_BOARD_AREA>& scoreBoard, const T_uint startIndex)
+    void Board::calculateFieldValue(std::array<bool, MAX_BOARD_AREA>& visitedArray, const std::array<Intersection, MAX_BOARD_AREA>& scoreBoard, const std::unsigned_integral auto startIndex)
     {
         std::queue<unsigned> indexQueue;
         bool seenWhite = false;
@@ -797,7 +782,7 @@ namespace Go
         int indexCntr = 0;
         for(const auto& i : m_board)
         {
-            if(indexCntr > m_boardSize*m_boardSize-1)
+            if(indexCntr > m_boardArea-1)
                 break;
             if (i.isWall())
                 std::cout << "*" << " ";

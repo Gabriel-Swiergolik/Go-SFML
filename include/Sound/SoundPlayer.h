@@ -1,22 +1,21 @@
 #pragma once
-#include <array>
 #include <SFML/Audio.hpp>
-#include <cstdlib>
 #include "Common.h"
-#include <map>
+#include "Graphic/ResourceManager.h"
 
 namespace Go
 {
     class SoundPlayer
     {
     private:
-        //std::array<sf::SoundBuffer, 10> m_buffers;
-        std::map<SoundContext, sf::SoundBuffer> m_buffers;
+        const ResourceManager& m_resourceManager;
         sf::Sound m_sound;
 
     public:
-        SoundPlayer();
+        SoundPlayer(const ResourceManager& resourceManager) : m_resourceManager(resourceManager){}
+        SoundPlayer(const SoundPlayer&) = delete;
+        SoundPlayer& operator=(const SoundPlayer&) = delete;
 
-        void playSound(const SoundContext soundContext);
+        void play(const SoundType soundType);
     };
 }

@@ -15,13 +15,6 @@ namespace Go
         float blackPoints{0.0f};
     };
     
-    /**
-     * Obiekt:
-     *      Intersection
-     * Rola:
-     *      okresla charakter kazdego skrzyzowania na planszy i jej stan
-     *      uzywana w trakcie rysowania planszy oraz obliczen jej stanu
-     */
     struct Intersection 
     {
         Stone stone = Stone::None;
@@ -40,14 +33,13 @@ namespace Go
         Simulation
     };
     
-    
-    /**
-     * Obiekt:
-     *      Board
-     * Rola:
-     *      przechowuje stany planszy
-     *      odpowiada za operacja logiczne na planszy
-     */    
+    enum class MoveResult
+    {
+        Invalid,
+        Placed,
+        Captured
+    };
+
     class Board
     {
     private:
@@ -74,6 +66,7 @@ namespace Go
         Score m_score;
         unsigned m_playSize{0};
         unsigned m_boardSize{0};
+        unsigned m_boardArea{0};
 
         unsigned m_lastPlayedIndex{0};
         unsigned m_nakadeMiddleStoneIndex{0};
@@ -102,8 +95,7 @@ namespace Go
         bool tryRandomMove();
 
         //placing stone logic
-        bool tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, std::shared_ptr<SoundContext> soundContext = nullptr);
-
+        bool tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, MoveResult* moveResult = nullptr);
         void addPoints(float points, Stone player);
 
         void calculateFieldValue(std::array<bool, MAX_BOARD_AREA>& visitedArray, const std::array<Intersection, MAX_BOARD_AREA>& scoreBoard, const std::unsigned_integral auto startIndex);
@@ -118,6 +110,7 @@ namespace Go
         const std::array<Intersection, MAX_BOARD_AREA>& getBoard() const { return m_board; }
 
         Stone getCurrentPlayer() const { return m_currentPlayerColor; }
+        unsigned getBoardArea() const { return m_boardArea; }
 
         Stone getStone(unsigned index) const { return m_board[index].stone; }
         void setStone(unsigned index, Stone color) { m_board[index].stone = color; }
@@ -126,10 +119,11 @@ namespace Go
         Coordinate convertIndexToCoordinates(unsigned index) const;
     
         bool isEmptyAt(unsigned index) const { return m_board[index].isEmpty(); }
-        bool isLegal(unsigned index) const;
-        bool isLegal(Coordinate coordinates) const;
+        //depreciated
+        // bool isLegal(unsigned index) const;
+        // bool isLegal(Coordinate coordinates) const;
 
-        bool placeStone(Coordinate coordinates, std::shared_ptr<SoundContext> soundContext);
+        MoveResult placeStone(Coordinate coordinates);
 
         void changePlayer();
 

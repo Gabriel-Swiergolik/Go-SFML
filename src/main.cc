@@ -14,6 +14,11 @@
 //#include "Graphic/GoShapes/Button.h"
 #include "Graphic/UIManager.h"
 
+
+
+#include <SFML/Config.hpp>
+
+
 /**
  * funkcja: 
  *      main.cc
@@ -36,40 +41,34 @@ int main()
     sf::RenderWindow window(sf::VideoMode(windowSize, windowSize), "Go Prot", sf::Style::Close | sf::Style::Resize, settings);
     window.setFramerateLimit(30);
 
-    // Go::Board board{boardSize};
+  
     Go::Board board;
-    //board = Go::Board{boardSize};
-    // Go::GameGeometry gameGeometry{cellSize,margin,static_cast<int>(boardSize)};
-    // Go::BoardPainter boardPainter{window,board,gameGeometry};
     Go::GameGeometry gameGeometry;
     std::unique_ptr<Go::BoardPainter> boardPainter = nullptr;
-    Go::SoundPlayer soundPlayer{};
 
-    //probably should be inside board.c
-    //to be initialized in menu probably
-    // std::shared_ptr<Go::SoundContext> soundContext = std::make_shared<Go::SoundContext>(Go::SoundContext::None);
-    // std::unique_ptr<Go::MonteCarloSimulation> simulation = std::make_unique<Go::MonteCarloSimulation>(board, 10000);
 
+
+    //uber bad
     Go::SimulationState simulationState = Go::SimulationState::Idle;
-    std::shared_ptr<Go::SoundContext> soundContext = nullptr;
     std::unique_ptr<Go::MonteCarloSimulation> simulation = nullptr;
     std::thread simulationThread;
 
-    //Go::GameState gameState = Go::GameState::Gameloop;
-    Go::GameState gameState = Go::GameState::Menu;
 
+    //okay?
+    Go::GameState gameState = Go::GameState::Menu;
     std::vector<int> deadStones;
 
-
-    //debug button
-    //Go::Button button;
+    //very bad
     unsigned menuBoardSize = 9;
     Go::Board menuBoard{menuBoardSize};
     Go::GameGeometry menuGeometry{cellSize,margin,static_cast<int>(menuBoardSize)};
     Go::BoardPainter menuPainter{window,menuBoard,menuGeometry};
-    Go::UIManager uiManager{cellSize, margin, boardSize, window};
-    // Go::Button button{sf::Vector2f{80.0f,40.0f}, "19x19", 19};
-    // button.setPosition(sf::Vector2f(window.getSize()) / 2.f);
+
+    //good
+    Go::ResourceManager resourceManager{};
+    Go::UIManager uiManager{cellSize, margin, boardSize, window, resourceManager};
+    Go::SoundPlayer soundPlayer{resourceManager};
+
 
     while(window.isOpen())
     {
@@ -87,13 +86,16 @@ int main()
             {
                 case(Go::GameState::Menu):
                     if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Left)                            
-                        uiManager.nextButton(Go::MoveDirection::Backward);                                                        
+                        uiManager.nextMenuButton(Go::MoveDirection::Backward);                                                        
                     if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Right)                        
-                        uiManager.nextButton(Go::MoveDirection::Forward);      
+                        uiManager.nextMenuButton(Go::MoveDirection::Forward);    
+                          
                     if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Enter)      
                     {
                         unsigned windowSize = (boardSize - 1) * cellSize + 2 * margin;
                         window.setSize(sf::Vector2u{windowSize,windowSize});
+
+                        //magic scale fix
                         sf::FloatRect visibleArea(0.f, 0.f, static_cast<float>(windowSize), static_cast<float>(windowSize));
                         window.setView(sf::View(visibleArea));
 
@@ -101,7 +103,6 @@ int main()
                         gameGeometry = Go::GameGeometry{cellSize,margin,static_cast<int>(boardSize)};
                         boardPainter = std::make_unique<Go::BoardPainter>(window,board,gameGeometry);
 
-                        soundContext = std::make_shared<Go::SoundContext>(Go::SoundContext::None);
                         simulation = std::make_unique<Go::MonteCarloSimulation>(board, 10000);
 
                         gameState = Go::GameState::Gameloop;
@@ -109,11 +110,30 @@ int main()
                     break;
 
                 case(Go::GameState::Gameloop):
-                    if (event.type == sf::Event::MouseButtonPressed)
+                    if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left)
                     {
-                        Go::Coordinate coordinates = gameGeometry.pixelsToCoordinates(window);
-                        if(board.placeStone(coordinates, soundContext))
-                            soundPlayer.playSound(*soundContext);
+                        auto CoordinateOpt = gameGeometry.pixelsToCoordinates(window, {event.mouseButton.x, event.mouseButton.y});
+                        if(!CoordinateOpt.has_value())
+                            continue;
+
+                        Go::Coordinate coordinates = CoordinateOpt.value();
+                        // Go::Coordinate coordinates = gameGeometry.pixelsToCoordinates(window);
+                        Go::MoveResult moveResult = board.placeStone(coordinates);
+                        if(moveResult != Go::MoveResult::Invalid)
+                        {
+                            switch(moveResult)
+                            {
+                                case Go::MoveResult::Placed:
+                                    soundPlayer.play(Go::SoundType::PlaceStone);
+                                    break;
+                                case Go::MoveResult::Captured:
+                                    soundPlayer.play(Go::SoundType::CaptureGroup);
+                                    break;
+                                //to silence warnings
+                                case Go::MoveResult::Invalid:
+                                    break;
+                            }
+                        }
                         
                         board.printBoardState(); //DEBUG   
                     }
@@ -172,22 +192,29 @@ int main()
         switch(gameState)
         {
             case(Go::GameState::Menu):
+            {
                 menuPainter.drawBoard();
-                uiManager.drawButtons();
+                uiManager.drawMenuButtons();
                 //button debug
                 break;
+            }
 
             case(Go::GameState::Gameloop):
+            {
                 boardPainter->drawBoard();
-                boardPainter->drawStoneHighlight(board.getCurrentPlayer());
+                sf::Vector2i mousePos = sf::Mouse::getPosition(window);
+                boardPainter->drawStoneHighlight(board.getCurrentPlayer(), mousePos);
                 break;
+            }
 
             case(Go::GameState::Scoring):
+            {
                 if(simulationState == Go::SimulationState::AwaitingInput)
                 {
                     boardPainter->drawBoard();
                     boardPainter->markDeadStones(deadStones);
                 }
+            }
             default: break;
         }
         window.display();

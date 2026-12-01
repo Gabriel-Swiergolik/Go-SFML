@@ -22,18 +22,26 @@ namespace Go
     
     //     return {x, y};
     // }
-        Coordinate GameGeometry::pixelsToCoordinates(const sf::RenderWindow& window) const
+    std::optional<Coordinate> GameGeometry::pixelsToCoordinates(const sf::RenderWindow& window, const sf::Vector2i mousePos) const
     {
-        sf::Vector2i pixelCords = sf::Mouse::getPosition(window);
-        sf::Vector2f worldPos = window.mapPixelToCoords(pixelCords);
+        //gets passed
+        //sf::Vector2i pixelCords = sf::Mouse::getPosition(window);
+        sf::Vector2u windowSize = window.getSize();
 
-        int x = std::round((static_cast<float>(worldPos.x) - m_margin) / m_cellSize);
-        int y = std::round((static_cast<float>(worldPos.y) - m_margin) / m_cellSize);
+        if(mousePos.x < 0 || mousePos.y < 0 || mousePos.x >= windowSize.x || mousePos.y >= windowSize.y)
+            return std::nullopt;
+
+        sf::Vector2f worldPos = window.mapPixelToCoords(mousePos);
+
+        uint8_t x = static_cast<uint8_t>(std::round(((worldPos.x) - m_margin) / m_cellSize));
+        uint8_t y = static_cast<uint8_t>(std::round(((worldPos.y) - m_margin) / m_cellSize));
     
-        x = std::clamp(x, 0, m_boardSize - 1);
-        y = std::clamp(y, 0, m_boardSize - 1);
+        // x = std::clamp(x, 0u, m_boardSize - 1);
+        // y = std::clamp(y, 0u, m_boardSize - 1);
     
-        return {x, y};
+        // if(x == 1)
+        //     return {};
+        return Coordinate{x, y};
     }
 
     float GameGeometry::getCellSize() const
@@ -46,7 +54,7 @@ namespace Go
         return m_margin;
     }
     
-    float GameGeometry::getBoardSize() const
+    int GameGeometry::getBoardSize() const
     {
         return m_boardSize;
     }

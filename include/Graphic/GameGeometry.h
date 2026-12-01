@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Common.h"
+#include <optional>
 #include <SFML/Graphics.hpp>
 #include <cmath>
 
@@ -19,12 +20,10 @@ namespace Go
         GameGeometry(float cellSize, float margin, int boardSize);
         GameGeometry() = default;
     
-        Coordinate pixelsToCoordinates(const sf::RenderWindow& window) const;
-        //Coordinate pixelsToCoordinates(sf::Vector2i cords) const;
-        //Coordinate pixelsToCoordinates(int px, int py) const; 
+        std::optional<Coordinate> pixelsToCoordinates(const sf::RenderWindow& window, const sf::Vector2i mousePos) const;
         float getCellSize() const;
         float getMargin() const;
-        float getBoardSize() const;
+        int getBoardSize() const;
     };
 }
 

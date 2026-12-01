@@ -13,17 +13,13 @@ namespace Go
         Finished,
         AwaitingInput
     };
-    //using futureOutputArray = std::future<std::array<float,MAX_BOARD_AREA>>;
 
     class MonteCarloSimulation
     {
     private:
         const Board& m_board;
 
-        //std::atomic<bool> m_isFinished{false};
-
         std::array<float, MAX_BOARD_AREA> m_ownershipProbabilityArray{};
-        std::array<int,MAX_BOARD_AREA> m_removedStonesIndexesArray{}; 
 
         SimulationState m_state{SimulationState::Idle};
         unsigned m_batchCount{0};
@@ -52,15 +48,9 @@ namespace Go
         }
 
         const std::array<float, MAX_BOARD_AREA>& getOwnershipProbabilityArray() const { return m_ownershipProbabilityArray; }
-        // std::array<int,MAX_BOARD_AREA> getRemovedStonesInfo();
-        // void locateRemovedStones();
-        // void setFinishFlag(bool flag) { m_isFinished = flag; }
-        // bool isFinished() const { return m_isFinished; } 
+        SimulationState getSimulationState() const { return m_state; }
         void initializeSimulation();
         void setSimulationState(const SimulationState state) { m_state = state; }
-        SimulationState getSimulationState() const { return m_state; }
-
-
 
         //to do: yeet out of header
         void printResult(int breakCntr) const 

@@ -7,7 +7,9 @@ project(Go_SFML LANGUAGES CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-#fetch SFML
+# ==============================================================================
+# Dependencies
+# ==============================================================================
 include(FetchContent)
 FetchContent_Declare(SFML
     GIT_REPOSITORY https://github.com/SFML/SFML.git
@@ -17,7 +19,6 @@ FetchContent_Declare(SFML
     SYSTEM)
 FetchContent_MakeAvailable(SFML)
 
-#fetch doctest
 set(DOCTEST_VERSION v2.4.11)
 FetchContent_Declare(doctest
     URL  https://raw.githubusercontent.com/doctest/doctest/${DOCTEST_VERSION}/doctest/doctest.h
@@ -26,7 +27,6 @@ FetchContent_Declare(doctest
 FetchContent_MakeAvailable(doctest)
 set(DOCTEST_INCLUDE_DIR ${doctest_SOURCE_DIR})
 
-#fetch PCG
 FetchContent_Declare(pcg_cpp
     GIT_REPOSITORY      https://github.com/imneme/pcg-cpp.git
     GIT_TAG master    
@@ -36,7 +36,7 @@ FetchContent_MakeAvailable(pcg_cpp)
 #pcg segment
 add_library(pcg_cpp INTERFACE)    
 target_include_directories(pcg_cpp
-    INTERFACE
+    SYSTEM INTERFACE
         ${pcg_cpp_SOURCE_DIR}/include
 )
 
@@ -69,6 +69,8 @@ target_sources(GoUI
     PRIVATE
         src/Graphic/BoardPainter.cc
         src/Graphic/GameGeometry.cc
+        src/Graphic/ResourceManager.cc
+        src/Graphic/UIManager.cc
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS
@@ -79,6 +81,7 @@ target_sources(GoUI
             include/Graphic/GoShapes/XShape.h
             include/Graphic/GoShapes/Button.h
             include/Graphic/UIManager.h
+            include/Graphic/ResourceManager.h
 )
 target_link_libraries(GoUI
     PUBLIC
@@ -132,9 +135,7 @@ target_include_directories(unit_tests
 )
 target_link_libraries(unit_tests
     PRIVATE
-        GoUI
         GoLogic
-        GoSound
 )
 
 add_executable(debug)

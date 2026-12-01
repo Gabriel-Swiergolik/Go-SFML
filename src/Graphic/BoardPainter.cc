@@ -22,11 +22,11 @@ namespace Go
             float offset = i * cellSize;
             int baseIndex = i * 4;
     
-            /* vertical lines */
+            /* horizontal lines */
             m_linesArray[baseIndex + 0].position = {margin, margin + offset};
             m_linesArray[baseIndex + 1].position = {margin + (boardSize - 1) * cellSize, margin + offset};
     
-            /* horizontal lines */
+            /* vertical lines */
             m_linesArray[baseIndex + 2].position = {margin + offset, margin};
             m_linesArray[baseIndex + 3].position = {margin + offset, margin + (boardSize - 1) * cellSize};
     
@@ -60,7 +60,7 @@ namespace Go
                 break;
         }
     
-        for(sf::Vector2f& point : relativeHoshiPoints)
+        for(const auto& point : relativeHoshiPoints)
         {
             m_hoshiPositions.push_back(
             {
@@ -70,7 +70,7 @@ namespace Go
         }
         
         //radius of a stone is equal to cellsize - 5% of its size to create a gap
-        m_stoneShape = sf::CircleShape((cellSize / 2) - stoneGap);
+        m_stoneShape = sf::CircleShape((cellSize / 2) - stoneGap, 50);
         m_stoneShape.setOrigin(m_stoneShape.getRadius(), m_stoneShape.getRadius());
 
         float xlength = 1.414f * (cellSize / 2 - stoneGap);
@@ -80,8 +80,10 @@ namespace Go
         float boardPixelSize = (boardSize - 1) * cellSize + 2 * margin; 
         m_boardShape = sf::RectangleShape(sf::Vector2f(boardPixelSize, boardPixelSize));
         m_boardShape.setFillColor(sf::Color(245, 170, 59, 255));
-        m_boardShape.setOrigin(m_boardShape.getSize() / 2.f);
-        m_boardShape.setPosition(sf::Vector2f(m_window.getSize()) / 2.f);
+        m_boardShape.setOrigin(0,0);
+        // m_boardShape.setOrigin(m_boardShape.getSize() / 2.f);
+        // m_boardShape.setPosition(boardPixelSize / 2.f, boardPixelSize / 2.f);
+        // m_boardShape.setPosition(sf::Vector2f(m_window.getSize()) / 2.f);
     }
     
     void BoardPainter::drawLines()
@@ -91,23 +93,29 @@ namespace Go
     
     void BoardPainter::drawHoshi()
     {
-        for (auto& position : m_hoshiPositions)
+        for (const auto& position : m_hoshiPositions)
         {
             m_hoshiShape.setPosition(position);
             m_window.draw(m_hoshiShape);
         }
     }
     
-    void BoardPainter::drawStoneHighlight(Stone currentPlayer)
+    void BoardPainter::drawStoneHighlight(Stone currentPlayer, const sf::Vector2i mousePos)
     {
         currentPlayer == Stone::Black ? m_stoneShape.setFillColor(sf::Color(0, 0, 0, 128)) : m_stoneShape.setFillColor(sf::Color(255, 255, 255, 128));
         
         //Maybe do a function later?
-        Coordinate coordinates = m_gameGeometry.pixelsToCoordinates(m_window);
+        // Coordinate coordinates = m_gameGeometry.pixelsToCoordinates(m_window);
+        auto CoordinateOpt = m_gameGeometry.pixelsToCoordinates(m_window, mousePos);
+        if(!CoordinateOpt.has_value())
+            return;
+
+        Coordinate coordinates = CoordinateOpt.value();
+
         int index = m_board.convertCoordinatesToIndex(coordinates);
         //endComment
     
-        auto boardState = m_board.getBoard();
+        const auto& boardState = m_board.getBoard();
         float margin = m_gameGeometry.getMargin();
         float cellSize = m_gameGeometry.getCellSize();
         if(boardState[index].isEmpty())
@@ -130,7 +138,7 @@ namespace Go
         m_window.draw(m_stoneShape);
     }
 
-    void BoardPainter::markDeadStones(std::vector<int> deadStones)
+    void BoardPainter::markDeadStones(const std::vector<int>& deadStones)
     {
         for(const auto index : deadStones)
         {
@@ -149,8 +157,10 @@ namespace Go
         drawLines();
         drawHoshi();
     
-        auto boardState = m_board.getBoard();
-        for(int index = 0; index < boardState.size(); index++)
+        const auto& boardState = m_board.getBoard();
+        unsigned boardArea = m_board.getBoardArea();
+
+        for(int index = 0; index < boardArea; index++)
         {
             auto intersection = boardState[index];
             if( !(intersection.isEmpty() || intersection.isWall()) )
