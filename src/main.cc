@@ -35,17 +35,23 @@ int main()
     //todo, load from dedicated ui menu
     unsigned boardSize = 9; //controls board size, legal inputs: 9, 13, 19
     float cellSize = 40.f;
-    float margin = 25.f;
+    float margin = 50.f + 0.2f * 50.f;
     unsigned windowSize = (boardSize - 1) * cellSize + 2 * margin;
 
     sf::RenderWindow window(sf::VideoMode(windowSize, windowSize), "Go Prot", sf::Style::Close | sf::Style::Resize, settings);
     window.setFramerateLimit(30);
+    window.clear(sf::Color::Black);
+    window.display();
 
   
     Go::Board board;
     Go::GameGeometry gameGeometry;
     std::unique_ptr<Go::BoardPainter> boardPainter = nullptr;
 
+    //good
+    Go::ResourceManager resourceManager{};
+    Go::UIManager uiManager{cellSize, margin, boardSize, window, resourceManager};
+    Go::SoundPlayer soundPlayer{resourceManager};
 
 
     //uber bad
@@ -62,12 +68,8 @@ int main()
     unsigned menuBoardSize = 9;
     Go::Board menuBoard{menuBoardSize};
     Go::GameGeometry menuGeometry{cellSize,margin,static_cast<int>(menuBoardSize)};
-    Go::BoardPainter menuPainter{window,menuBoard,menuGeometry};
+    Go::BoardPainter menuPainter{window,menuBoard,menuGeometry, resourceManager};
 
-    //good
-    Go::ResourceManager resourceManager{};
-    Go::UIManager uiManager{cellSize, margin, boardSize, window, resourceManager};
-    Go::SoundPlayer soundPlayer{resourceManager};
 
 
     while(window.isOpen())
@@ -101,7 +103,7 @@ int main()
 
                         board = Go::Board{boardSize};
                         gameGeometry = Go::GameGeometry{cellSize,margin,static_cast<int>(boardSize)};
-                        boardPainter = std::make_unique<Go::BoardPainter>(window,board,gameGeometry);
+                        boardPainter = std::make_unique<Go::BoardPainter>(window,board,gameGeometry, resourceManager);
 
                         simulation = std::make_unique<Go::MonteCarloSimulation>(board, 10000);
 

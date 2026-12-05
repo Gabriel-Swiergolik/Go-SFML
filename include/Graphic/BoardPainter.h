@@ -4,6 +4,7 @@
 #include "Logic/Core/Board.h"
 #include <SFML/Graphics.hpp>
 #include "Graphic/GoShapes/XShape.h"
+#include "Graphic/ResourceManager.h"
 
 
 
@@ -13,6 +14,7 @@ namespace Go
     {
     private:
         sf::RenderWindow& m_window;
+        const ResourceManager& m_resourceManager;
         const Board& m_board;
         const GameGeometry& m_gameGeometry;
     
@@ -22,16 +24,26 @@ namespace Go
         sf::CircleShape m_stoneShape;
         sf::RectangleShape m_boardShape;
         Go::XShape m_xShape;
+
+        // std::array<char,MAX_PLAYABLE_SIZE> m_fieldLetters;
+        // std::array<char,MAX_PLAYABLE_SIZE> m_fieldNumbers;
+
+        std::array<sf::Text,MAX_PLAYABLE_SIZE> m_fieldLetters;
+        std::array<sf::Text,MAX_PLAYABLE_SIZE> m_fieldNumbers;
     
+
+
         void drawLines();
         void drawHoshi(); 
     
     public:
-        BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry);
+        BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry, const ResourceManager& resourceManager);
         BoardPainter() = default;
     
+        void shiftFieldMarkings();
         void drawStoneHighlight(Stone currentPlayer, const sf::Vector2i mousePos);
         void drawStone(int index);
+        void drawFieldMarkings();
         void markDeadStones(const std::vector<int>& deadStones);
         void drawBoard();
         

@@ -2,8 +2,9 @@
 
 namespace Go
 {
-    BoardPainter::BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry) :
+    BoardPainter::BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry, const ResourceManager& resourceManager) :
         m_window(window),
+        m_resourceManager(resourceManager),
         m_board(board),
         m_gameGeometry(gameGeometry)
     {
@@ -11,6 +12,54 @@ namespace Go
         float cellSize = m_gameGeometry.getCellSize();
         float margin = m_gameGeometry.getMargin();
         float stoneGap = 0.05 * cellSize;
+
+        //ASCII for A
+        int letterASCII = 65;
+        //ASCII for 1
+        int onesASCII = 49;
+        int tensASCII = 48;
+
+        for(size_t i = 0; i < MAX_PLAYABLE_SIZE; i++)
+        {
+            float x,y;
+
+            m_fieldLetters[i].setFont(m_resourceManager.getFont(FontType::FiraSans));
+            m_fieldLetters[i].setString(std::string{static_cast<char>(letterASCII++)});
+            m_fieldLetters[i].setCharacterSize(16);
+            auto textBounds = m_fieldLetters[i].getLocalBounds();
+            m_fieldLetters[i].setOrigin(sf::Vector2f(
+                textBounds.left + textBounds.width / 2.0f,
+                textBounds.top + textBounds.height / 2.0f
+            ));
+            x = margin / 2.f;
+            y = margin + cellSize * (boardSize - 1 - i);
+            m_fieldLetters[i].setPosition({x,y});
+            m_fieldLetters[i].setFillColor(sf::Color::Black);
+
+
+            float verticalOffset = i * cellSize;
+            m_fieldNumbers[i].setFont(m_resourceManager.getFont(FontType::FiraSans));
+            if(onesASCII == 49 + 9)
+            {
+                onesASCII -= 10;
+                tensASCII += 1;
+                //m_fieldNumbers[i].setString(std::string{static_cast<char>(tensASCII), static_cast<char>(onesASCII++});
+            }
+            if(i < 9)
+                m_fieldNumbers[i].setString(std::string{static_cast<char>(onesASCII++)});
+            else
+                m_fieldNumbers[i].setString(std::string{static_cast<char>(tensASCII), static_cast<char>(onesASCII++)});
+            m_fieldNumbers[i].setCharacterSize(16);
+            textBounds = m_fieldNumbers[i].getLocalBounds();
+            m_fieldNumbers[i].setOrigin(sf::Vector2f(
+                textBounds.left + textBounds.width / 2.0f,
+                textBounds.top + textBounds.height / 2.0f
+            ));
+            x = margin + verticalOffset;
+            y = margin /  2.f;
+            m_fieldNumbers[i].setPosition({x, y});
+            m_fieldNumbers[i].setFillColor(sf::Color::Black);
+        }
     
         /**
          * Painting lines that make the grid of the board.
@@ -103,7 +152,7 @@ namespace Go
     void BoardPainter::drawStoneHighlight(Stone currentPlayer, const sf::Vector2i mousePos)
     {
         currentPlayer == Stone::Black ? m_stoneShape.setFillColor(sf::Color(0, 0, 0, 128)) : m_stoneShape.setFillColor(sf::Color(255, 255, 255, 128));
-        
+
         //Maybe do a function later?
         // Coordinate coordinates = m_gameGeometry.pixelsToCoordinates(m_window);
         auto CoordinateOpt = m_gameGeometry.pixelsToCoordinates(m_window, mousePos);
@@ -129,8 +178,9 @@ namespace Go
     void BoardPainter::drawStone(int index)
     {
         Stone logicStone = m_board.getStone(index);
-        logicStone == Stone::Black ? m_stoneShape.setFillColor(sf::Color(28, 21, 14,255)) : m_stoneShape.setFillColor(sf::Color::White);
-    
+        logicStone == Stone::Black ? m_stoneShape.setFillColor(sf::Color(33, 26, 18,255)) : m_stoneShape.setFillColor({250, 234, 210,255});
+        //logicStone == Stone::Black ? m_stoneShape.setTexture(&m_resourceManager.getTexture(TextureType::BlackStone)) : m_stoneShape.setTexture(&m_resourceManager.getTexture(TextureType::WhiteStone));
+
         Coordinate coordinates = m_board.convertIndexToCoordinates(index);
         float cellSize = m_gameGeometry.getCellSize();
         float margin = m_gameGeometry.getMargin();
@@ -149,17 +199,42 @@ namespace Go
             m_window.draw(m_xShape);
         }
     }
-    
+
+    void BoardPainter::drawFieldMarkings()
+    {
+        const float cellSize = m_gameGeometry.getCellSize();
+        const float boardSize = m_gameGeometry.getBoardSize();
+        const float margin = m_gameGeometry.getMargin();
+        const float moveOffest = (boardSize-1) * cellSize + margin;
+
+        for(size_t i = 0; i < m_gameGeometry.getBoardSize(); i++)
+        {
+            m_window.draw(m_fieldLetters[i]);
+            m_fieldLetters[i].move({moveOffest, 0.f});
+            m_window.draw(m_fieldLetters[i]);
+            m_fieldLetters[i].move({-moveOffest, 0.f});
+
+
+            m_window.draw(m_fieldNumbers[i]);
+            m_fieldNumbers[i].move({0.f, moveOffest});
+            m_window.draw(m_fieldNumbers[i]);
+            m_fieldNumbers[i].move({0.f, -moveOffest});
+        }
+    }
+
+
     void BoardPainter::drawBoard()
     {
         m_window.draw(m_boardShape);
     
         drawLines();
         drawHoshi();
+        drawFieldMarkings();
     
         const auto& boardState = m_board.getBoard();
         unsigned boardArea = m_board.getBoardArea();
 
+        m_stoneShape.setFillColor({255,255,255,255});
         for(int index = 0; index < boardArea; index++)
         {
             auto intersection = boardState[index];

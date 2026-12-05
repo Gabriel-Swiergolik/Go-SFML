@@ -36,9 +36,6 @@ namespace Go
             
             m_frame.setFillColor(sf::Color(0xa17e52FF));
  
-            // if(!m_font.loadFromFile("resources/fonts/firaSans.ttf"))
-            //     throw std::runtime_error(std::string("Unable to load the font inside Button class\n"));
-
             
             m_text.setFont(m_font);
             //maybe font size = dimensions.x / 2 ?

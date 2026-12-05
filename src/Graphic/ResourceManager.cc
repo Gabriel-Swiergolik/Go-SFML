@@ -7,21 +7,38 @@ namespace Go
     {
         initializeFonts();
         initializeSounds();
+        //initializeTextures();
     }
 
     void ResourceManager::initializeFonts()
     {
+        const std::string m_fontError = "Error while loading font\n";
+
         if(!m_fonts[FontType::FiraSans].loadFromFile("resources/fonts/firaSans.ttf"))
+            throw std::runtime_error(m_fontError);
+        if(!m_fonts[FontType::OpenSans].loadFromFile("resources/fonts/openSans.ttf"))
             throw std::runtime_error(m_fontError);
     }
 
     void ResourceManager::initializeSounds()
     {
+        const std::string m_soundError = "Error while loading sound buffer\n";
+
         if(!m_soundBuffers[SoundType::PlaceStone].loadFromFile("resources/SFX/stonePlace.mp3"))
             throw std::runtime_error(m_soundError);
 
         if(!m_soundBuffers[SoundType::CaptureGroup].loadFromFile("resources/SFX/stoneCapture.mp3"))
             throw std::runtime_error(m_soundError);
+    }
+
+    void ResourceManager::initializeTextures()
+    {
+        const std::string m_textureError = "Error while loading texture\n";
+
+        if(!m_textures[TextureType::BlackStone].loadFromFile("resources/textures/blackStone.png"))
+            throw std::runtime_error(m_textureError);
+        if(!m_textures[TextureType::WhiteStone].loadFromFile("resources/textures/whiteStone.png"))
+            throw std::runtime_error(m_textureError);
     }
 
     const sf::Font& ResourceManager::getFont(const FontType fontType) const
@@ -33,4 +50,9 @@ namespace Go
     {
         return m_soundBuffers.at(soundType);
     }
+
+    // const sf::Texture& ResourceManager::getTexture(const TextureType textureType) const
+    // {
+    //     return m_textures.at(textureType);
+    // }
 }

@@ -393,10 +393,9 @@ namespace Go
             return MoveResult::Invalid;
         }
 
-        //move has been mad
+        //move has been made
         m_passCounter = 0;
         m_lastPlayedIndex = 0;
-        m_previousHash = m_currentHash;
         
         return moveResult;
     }

@@ -72,6 +72,7 @@ namespace Go
         unsigned m_nakadeMiddleStoneIndex{0};
 
         //will be static variable in a function, for now its here
+        //note from future: it did not become static variable
         uint8_t m_passCounter{0};
 
         Stone m_currentPlayerColor;
