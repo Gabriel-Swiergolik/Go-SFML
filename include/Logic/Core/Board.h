@@ -7,11 +7,13 @@
 #include <vector>
 #include <memory>
 
+#include <functional>
+
 namespace Go
 {
     struct Score
     {   
-        float whitePoints{6.5f};
+        float whitePoints{0.0f};
         float blackPoints{0.0f};
     };
     
@@ -63,7 +65,9 @@ namespace Go
 
         uint64_t m_currentHash{0};
         uint64_t m_previousHash{0};
+
         Score m_score;
+
         unsigned m_playSize{0};
         unsigned m_boardSize{0};
         unsigned m_boardArea{0};
@@ -95,8 +99,6 @@ namespace Go
         bool tryNakadeMove();
         bool tryRandomMove();
 
-        //placing stone logic
-        bool tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, MoveResult* moveResult = nullptr);
         void addPoints(float points, Stone player);
 
         void calculateFieldValue(std::array<bool, MAX_BOARD_AREA>& visitedArray, const std::array<Intersection, MAX_BOARD_AREA>& scoreBoard, const std::unsigned_integral auto startIndex);
@@ -107,6 +109,7 @@ namespace Go
         Board(const unsigned playSize);
         Board() = default;
     
+        
         unsigned getBoardSize() const { return m_boardSize; }
         const std::array<Intersection, MAX_BOARD_AREA>& getBoard() const { return m_board; }
 
@@ -127,8 +130,13 @@ namespace Go
         MoveResult placeStone(Coordinate coordinates);
 
         void changePlayer();
+        void setPlayer(Stone color) { m_currentPlayerColor = color; }
 
+        bool tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, MoveResult* moveResult = nullptr);
+        //overloadForBenchmark
         bool tryPlacingRandomStone();
+        bool tryPlacingRandomStone(bool atariEscapeFlag, bool nakadeMoveFlag);
+
         std::vector<int> identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray);
 
         void playerPass();
@@ -142,6 +150,7 @@ namespace Go
         void printDataArray(const auto& array, int breakCntr = 21) const;
         void printStats() const;
 
+        const Score& getScore() const { return m_score; }
     };
 }
 

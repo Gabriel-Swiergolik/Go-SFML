@@ -6,26 +6,25 @@
 #include "Logic/Core/Board.h"
 #include "Logic/Analysis/MonteCarloSimulation.h"
 #include "Common.h"
-#include "main.h"
+#include "GameState.h"
 #include "Sound/SoundPlayer.h"
 #include <thread>
 #include <vector>
 
 //#include "Graphic/GoShapes/Button.h"
 #include "Graphic/UIManager.h"
-
-
-
+#include <optional>
 #include <SFML/Config.hpp>
 
-
-/**
- * funkcja: 
- *      main.cc
- * rola: 
- *      entry-point dla aplikacji, 
- *      wczytywanie parametrow
- */
+namespace Go
+{
+    enum class GameState
+    {
+        Menu,
+        Gameloop,
+        Scoring
+    };
+}
 
 int main()
 {
@@ -36,20 +35,24 @@ int main()
     unsigned boardSize = 9; //controls board size, legal inputs: 9, 13, 19
     float cellSize = 40.f;
     float margin = 50.f + 0.2f * 50.f;
+    float scoreBoxSize = margin/2;
+    unsigned batchCount = 10000;
     unsigned windowSize = (boardSize - 1) * cellSize + 2 * margin;
 
-    sf::RenderWindow window(sf::VideoMode(windowSize, windowSize), "Go Prot", sf::Style::Close | sf::Style::Resize, settings);
-    window.setFramerateLimit(30);
+    sf::RenderWindow window(sf::VideoMode(windowSize, windowSize + scoreBoxSize), "Go", sf::Style::Close , settings);
+    window.setFramerateLimit(60);
     window.clear(sf::Color::Black);
     window.display();
 
-  
+
     Go::Board board;
     Go::GameGeometry gameGeometry;
-    std::unique_ptr<Go::BoardPainter> boardPainter = nullptr;
+    Go::ResourceManager resourceManager{};
+    //std::unique_ptr<Go::BoardPainter> boardPainter = nullptr;
+    std::optional<Go::BoardPainter> boardPainter;
 
     //good
-    Go::ResourceManager resourceManager{};
+
     Go::UIManager uiManager{cellSize, margin, boardSize, window, resourceManager};
     Go::SoundPlayer soundPlayer{resourceManager};
 
@@ -63,14 +66,6 @@ int main()
     //okay?
     Go::GameState gameState = Go::GameState::Menu;
     std::vector<int> deadStones;
-
-    //very bad
-    unsigned menuBoardSize = 9;
-    Go::Board menuBoard{menuBoardSize};
-    Go::GameGeometry menuGeometry{cellSize,margin,static_cast<int>(menuBoardSize)};
-    Go::BoardPainter menuPainter{window,menuBoard,menuGeometry, resourceManager};
-
-
 
     while(window.isOpen())
     {
@@ -94,18 +89,19 @@ int main()
                           
                     if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Enter)      
                     {
+                        
                         unsigned windowSize = (boardSize - 1) * cellSize + 2 * margin;
-                        window.setSize(sf::Vector2u{windowSize,windowSize});
+                        window.setSize(sf::Vector2u{windowSize,windowSize + static_cast<unsigned>(scoreBoxSize)});
 
                         //magic scale fix
-                        sf::FloatRect visibleArea(0.f, 0.f, static_cast<float>(windowSize), static_cast<float>(windowSize));
+                        sf::FloatRect visibleArea(0.f, 0.f, static_cast<float>(windowSize), static_cast<float>(windowSize + scoreBoxSize));
                         window.setView(sf::View(visibleArea));
 
                         board = Go::Board{boardSize};
                         gameGeometry = Go::GameGeometry{cellSize,margin,static_cast<int>(boardSize)};
-                        boardPainter = std::make_unique<Go::BoardPainter>(window,board,gameGeometry, resourceManager);
+                        boardPainter.emplace(window,board,gameGeometry, resourceManager);
 
-                        simulation = std::make_unique<Go::MonteCarloSimulation>(board, 10000);
+                        simulation = std::make_unique<Go::MonteCarloSimulation>(board, batchCount);
 
                         gameState = Go::GameState::Gameloop;
                     }                      
@@ -155,10 +151,16 @@ int main()
                         if(event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Enter)
                         {
                             //debug
-                            gameState = Go::GameState::Gameloop;
-                            simulation = std::make_unique<Go::MonteCarloSimulation>(board, 130000);
-                            //debug end
-                            simulation->setSimulationState(Go::SimulationState::Idle);
+                            boardSize = 9;
+                            unsigned windowSize = (boardSize - 1) * cellSize + 2 * margin;
+                            window.setSize(sf::Vector2u{windowSize,windowSize + static_cast<unsigned>(scoreBoxSize)});
+
+                            sf::FloatRect visibleArea(0.f, 0.f, static_cast<float>(windowSize), static_cast<float>(windowSize + scoreBoxSize));
+                            window.setView(sf::View(visibleArea));
+                            gameState = Go::GameState::Menu;
+                            // simulation = std::make_unique<Go::MonteCarloSimulation>(board, batchCount);
+                            // //debug end
+                            // simulation->setSimulationState(Go::SimulationState::Idle);
                         }
                     }
                 default: break;
@@ -169,7 +171,7 @@ int main()
         switch(gameState)
         {
             case(Go::GameState::Scoring):
-                if(simulationState == Go::SimulationState::Idle)
+                if(!simulationThread.joinable() && simulationState == Go::SimulationState::Idle)
                     simulationThread = std::thread(&Go::MonteCarloSimulation::initializeSimulation, simulation.get());
                 else if(simulationState == Go::SimulationState::Finished)
                 {
@@ -195,8 +197,9 @@ int main()
         {
             case(Go::GameState::Menu):
             {
-                menuPainter.drawBoard();
-                uiManager.drawMenuButtons();
+                //menuPainter.drawBoard();
+                uiManager.drawMenu();
+                //uiManager.drawMenuButtons();
                 //button debug
                 break;
             }
@@ -204,6 +207,7 @@ int main()
             case(Go::GameState::Gameloop):
             {
                 boardPainter->drawBoard();
+                boardPainter->drawScore();
                 sf::Vector2i mousePos = sf::Mouse::getPosition(window);
                 boardPainter->drawStoneHighlight(board.getCurrentPlayer(), mousePos);
                 break;
@@ -214,6 +218,7 @@ int main()
                 if(simulationState == Go::SimulationState::AwaitingInput)
                 {
                     boardPainter->drawBoard();
+                    boardPainter->drawFinalScore();
                     boardPainter->markDeadStones(deadStones);
                 }
             }

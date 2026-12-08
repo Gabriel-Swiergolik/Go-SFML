@@ -14,6 +14,11 @@ namespace Go
         AwaitingInput
     };
 
+    struct AlignedArray
+    {
+        alignas(64) std::array<int,MAX_BOARD_AREA> content;
+    };
+
     class MonteCarloSimulation
     {
     private:
@@ -26,8 +31,10 @@ namespace Go
         unsigned m_threadLoad{0};
         unsigned m_maxThreads{0};
 
-        void runSimulation(std::array<int,MAX_BOARD_AREA>& localOwnershipArray); 
-        void calculateProbabilityArray(std::vector<std::array<int,MAX_BOARD_AREA>>& simulationResults);
+        //void runSimulation(std::array<int,MAX_BOARD_AREA>& localOwnershipArray); 
+        void runSimulation(AlignedArray& localOwnershipArray); 
+        // void calculateProbabilityArray(std::vector<std::array<int,MAX_BOARD_AREA>>& simulationResults);
+        void calculateProbabilityArray(std::vector<AlignedArray>& simulationResults);
 
     public:
         MonteCarloSimulation(const Board& board, const unsigned batchCount) :
@@ -63,14 +70,16 @@ namespace Go
                     std::cout << '\n';
                 }
                 cntr++;
-                if(m_ownershipProbabilityArray[i] >= 0.6f)
-                    printf("%s%5.2f%s", Colors::BLACK , m_ownershipProbabilityArray[i], Colors::NC);
-                else if(m_ownershipProbabilityArray[i] <= -0.6f)
-                    printf("%s%5.2f%s", Colors::WHITE , m_ownershipProbabilityArray[i], Colors::NC);
-                else if(m_ownershipProbabilityArray[i] == 0)
-                    printf("%s%5.2f%s", Colors::GREY , m_ownershipProbabilityArray[i], Colors::NC);
+
+                float fieldProbability = m_ownershipProbabilityArray[i];
+                if(fieldProbability >= 0.6f && fieldProbability <= 1.0f)
+                    printf("%s%5.2f%s", Colors::BLACK , fieldProbability, Colors::NC);
+                else if(fieldProbability <= -0.6f)
+                    printf("%s%5.2f%s", Colors::WHITE , fieldProbability, Colors::NC);
+                else if(fieldProbability == 0.0f)
+                    printf("%s%5.2f%s", Colors::GREY , fieldProbability, Colors::NC);
                 else 
-                    printf("%s%5.2f%s", Colors::RED , m_ownershipProbabilityArray[i], Colors::NC);
+                    printf("%s%5.2f%s", Colors::RED , fieldProbability, Colors::NC);
                 //std::cout << i << " ";
             }
             std::cout << '\n';

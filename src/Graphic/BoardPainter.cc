@@ -1,4 +1,6 @@
 #include "Graphic/BoardPainter.h"
+#include "GameState.h"
+#include <format>
 
 namespace Go
 {
@@ -19,6 +21,7 @@ namespace Go
         int onesASCII = 49;
         int tensASCII = 48;
 
+        //initializing line identificators
         for(size_t i = 0; i < MAX_PLAYABLE_SIZE; i++)
         {
             float x,y;
@@ -133,6 +136,57 @@ namespace Go
         // m_boardShape.setOrigin(m_boardShape.getSize() / 2.f);
         // m_boardShape.setPosition(boardPixelSize / 2.f, boardPixelSize / 2.f);
         // m_boardShape.setPosition(sf::Vector2f(m_window.getSize()) / 2.f);
+
+        float scoreBoxY = margin/2;
+        m_scoreBox = sf::RectangleShape({boardPixelSize, scoreBoxY});
+        m_scoreBox.setFillColor(sf::Color(245, 170, 59, 255));
+        m_scoreBox.setOrigin(0,0);
+        m_scoreBox.move({0, boardPixelSize});
+        m_scoreBox.setOutlineColor(sf::Color::Black);
+        m_scoreBox.setOutlineThickness(1);
+
+
+        m_whiteCapturedTitle.setFont(m_resourceManager.getFont(FontType::FiraSans));
+        m_whiteCapturedTitle.setFillColor(sf::Color::Black);
+        m_whiteCapturedTitle.setString("White captured");
+        m_whiteCapturedTitle.setCharacterSize(16);
+        auto textBounds = m_whiteCapturedTitle.getLocalBounds();
+        m_whiteCapturedTitle.setOrigin(sf::Vector2f(
+                textBounds.left + textBounds.width / 2.0f,
+                textBounds.top + textBounds.height / 2.0f
+        ));
+        int xPos = (boardPixelSize / 4.0f);
+        int yPos = boardPixelSize + (scoreBoxY / 2.0f);
+        m_whiteCapturedTitle.setPosition(xPos, yPos);
+
+
+        m_blackCapturedTitle.setFont(m_resourceManager.getFont(FontType::FiraSans));
+        m_blackCapturedTitle.setFillColor(sf::Color::Black);
+        m_blackCapturedTitle.setString("Black captured");
+        m_blackCapturedTitle.setCharacterSize(16);
+        textBounds = m_blackCapturedTitle.getLocalBounds();
+        m_blackCapturedTitle.setOrigin(sf::Vector2f(
+                textBounds.left + textBounds.width / 2.0f,
+                textBounds.top + textBounds.height / 2.0f
+        ));
+        xPos = boardPixelSize - (boardPixelSize / 4.0f);
+        yPos = boardPixelSize + (scoreBoxY / 2.0f);
+        m_blackCapturedTitle.setPosition(xPos, yPos);
+
+
+        m_scoreText.setFont(m_resourceManager.getFont(FontType::FiraSans));
+        m_scoreText.setFillColor(sf::Color::Black);
+        m_scoreText.setString(std::format("{} : {}", 0, 0));
+        m_scoreText.setCharacterSize(16);
+        textBounds = m_scoreText.getLocalBounds();
+        m_scoreText.setOrigin(sf::Vector2f(
+                textBounds.left + textBounds.width / 2.0f,
+                textBounds.top + textBounds.height / 2.0f
+        ));
+        xPos = boardPixelSize / 2.0f;
+        yPos = boardPixelSize + (scoreBoxY / 2.0f);
+        m_scoreText.setPosition(xPos, yPos);
+
     }
     
     void BoardPainter::drawLines()
@@ -222,14 +276,48 @@ namespace Go
         }
     }
 
+    void BoardPainter::drawScore()
+    {
+        const Score score = m_board.getScore();
+
+        m_scoreText.setString(std::format("{} : {}", score.whitePoints, score.blackPoints));
+
+        m_window.draw(m_scoreText);
+        m_window.draw(m_blackCapturedTitle);
+        m_window.draw(m_whiteCapturedTitle);
+    }
+
+    void BoardPainter::drawFinalScore()
+    {
+        const Score score = m_board.getScore();
+
+        if(score.whitePoints > score.blackPoints)
+        {
+            m_whiteCapturedTitle.setString("White score (w)");
+            m_blackCapturedTitle.setString("Black score");
+        }
+        else
+        {
+            m_whiteCapturedTitle.setString("White score");
+            m_blackCapturedTitle.setString("Black score (w)");
+        }
+
+        m_scoreText.setString(std::format("{} : {}", score.whitePoints, score.blackPoints));
+
+        m_window.draw(m_scoreText);
+        m_window.draw(m_blackCapturedTitle);
+        m_window.draw(m_whiteCapturedTitle);
+    }
 
     void BoardPainter::drawBoard()
     {
         m_window.draw(m_boardShape);
-    
+        m_window.draw(m_scoreBox);
+
         drawLines();
         drawHoshi();
         drawFieldMarkings();
+        //drawScore();
     
         const auto& boardState = m_board.getBoard();
         unsigned boardArea = m_board.getBoardArea();

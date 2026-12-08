@@ -68,10 +68,13 @@ namespace Go
     //is it even used?
     Coordinate Board::convertIndexToCoordinates(unsigned index) const
     {
-        unsigned y = index / m_boardSize;
-        unsigned x = index - ((m_boardSize) * y);
+        uint8_t y = static_cast<uint8_t>(index / m_boardSize);
+        uint8_t x = static_cast<uint8_t>(index - ((m_boardSize) * y));
+
+        x--;
+        y--;
     
-        return {x-1u, y-1u};
+        return {x, y};
     }
     
     //checks if move is within bounds
@@ -605,7 +608,12 @@ namespace Go
     {
         //pcg initialized with random_device as seed
         //note to self: in modern cpp {} initialization is prefer to = or () in most cases
-        thread_local pcg32_fast rng { pcg_extras::seed_seq_from<std::random_device>{} };
+        #ifdef GO_BENCHMARK_MODE
+            thread_local pcg32_fast rng { 100 };
+        #else
+            thread_local pcg32_fast rng { pcg_extras::seed_seq_from<std::random_device>{} };
+        #endif
+        
 
         //get random slot within the range of our m_emptyFieldArray
         //each slot contains an index of an empty field
@@ -627,7 +635,6 @@ namespace Go
         return false;
     }
 
-
     bool Board::tryPlacingRandomStone()
     {
         //no available moves safeguard
@@ -639,6 +646,30 @@ namespace Go
             return true;
 
         if(tryNakadeMove())
+            return true;
+
+        if(tryRandomMove())
+            return true;
+
+        //if no move can be placed change player
+        changePlayer();
+        m_previousHash = 0;
+        m_lastPlayedIndex = 0;
+        //return false if no more stone can be placed
+        return false;
+    }
+
+    bool Board::tryPlacingRandomStone(bool atariEscapeFlag, bool nakadeMoveFlag)
+    {
+        //no available moves safeguard
+        if(m_emptyFieldCount == 0)
+            return false;
+
+        //check atari relfex 
+        if(atariEscapeFlag && tryAtariEscape())
+            return true;
+
+        if(nakadeMoveFlag && tryNakadeMove())
             return true;
 
         if(tryRandomMove())
@@ -705,6 +736,9 @@ namespace Go
             else if(scoreBoard[i].stone == Stone::None)
                 calculateFieldValue(visitedArray, scoreBoard, i);
         }
+
+        //add Komi
+        addPoints(6.5f, Stone::White);
         
     }
 
@@ -783,14 +817,28 @@ namespace Go
         {
             if(indexCntr > m_boardArea-1)
                 break;
-            if (i.isWall())
-                std::cout << "*" << " ";
-            else if (i.isEmpty())
-                std::cout << "-" << " ";
-            else if (i.stone == Stone::Black)
-                std::cout << "B" << " ";
-            else
-                std::cout << "W" << " ";
+
+            switch(i.stone)
+            {
+                case Stone::Wall:
+                    printf("%s%c %s", Colors::WHITE , '*', Colors::NC);
+                    //std::cout << "*" << " ";
+                    break;
+                case Stone::None:
+                    printf("%s%c %s", Colors::RED , '-', Colors::NC);
+                    //std::cout << "-" << " ";
+                    break;
+                case Stone::Black:
+                    printf("%s%c %s", Colors::BLACK , 'B', Colors::NC);
+                    //std::cout << "B" << " ";
+                    break;
+                case Stone::White:
+                    printf("%s%c %s", Colors::WHITE , 'W', Colors::NC);
+                    //std::cout << "W" << " ";
+                    break;
+                default:
+                    throw std::runtime_error("Wrong input at m_board");
+            }
 
             spaceCounter = (spaceCounter + 1) % (m_boardSize);
             if (spaceCounter == 0)
@@ -798,7 +846,11 @@ namespace Go
             indexCntr++;
         }
         std::cout << std::endl;
-        printScore();
+
+        #ifndef GO_BENCHMARK_MODE
+            printScore();
+        #endif
+
         if(verbose)
             printStats();
     }

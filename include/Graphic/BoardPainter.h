@@ -25,8 +25,10 @@ namespace Go
         sf::RectangleShape m_boardShape;
         Go::XShape m_xShape;
 
-        // std::array<char,MAX_PLAYABLE_SIZE> m_fieldLetters;
-        // std::array<char,MAX_PLAYABLE_SIZE> m_fieldNumbers;
+        sf::RectangleShape m_scoreBox;
+        sf::Text m_whiteCapturedTitle;
+        sf::Text m_blackCapturedTitle;
+        sf::Text m_scoreText;
 
         std::array<sf::Text,MAX_PLAYABLE_SIZE> m_fieldLetters;
         std::array<sf::Text,MAX_PLAYABLE_SIZE> m_fieldNumbers;
@@ -46,6 +48,8 @@ namespace Go
         void drawFieldMarkings();
         void markDeadStones(const std::vector<int>& deadStones);
         void drawBoard();
+        void drawScore();
+        void drawFinalScore();
         
     };
 }

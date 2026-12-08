@@ -35,7 +35,7 @@ namespace Go
         {
             
             m_frame.setFillColor(sf::Color(0xa17e52FF));
- 
+            m_frame.setOrigin(dimensions.x / 2.0f, dimensions.y / 2.0f);
             
             m_text.setFont(m_font);
             //maybe font size = dimensions.x / 2 ?
@@ -49,14 +49,15 @@ namespace Go
                 textBounds.top + textBounds.height / 2.0f
             ));
 
-            sf::Vector2f rectPos = m_frame.getPosition();
-            sf::Vector2f rectSize = m_frame.getSize();
+            // sf::Vector2f rectPos = m_frame.getPosition();
+            // sf::Vector2f rectSize = m_frame.getSize();
 
-            m_text.setPosition(
-                rectPos.x + rectSize.x / 2.0f,
-                rectPos.y + rectSize.y / 2.0f
-            );
+            // m_text.setPosition(
+            //     rectPos.x + rectSize.x / 2.0f,
+            //     rectPos.y + rectSize.y / 2.0f
+            // );
 
+            m_selectFrame.setOrigin(dimensions.x / 2.0f, dimensions.y / 2.0f);
             m_selectFrame.setFillColor(sf::Color::Transparent);
             m_selectFrame.setOutlineColor(sf::Color(0xffecccFF));
             m_selectFrame.setOutlineThickness(0.1f * dimensions.y);
