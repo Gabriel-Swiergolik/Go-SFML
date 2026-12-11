@@ -1,4 +1,13 @@
 
+include(FetchContent)
+FetchContent_Declare(SFML
+    GIT_REPOSITORY https://github.com/SFML/SFML.git
+    GIT_TAG 2.6.1
+    GIT_SHALLOW ON
+    EXCLUDE_FROM_ALL
+    SYSTEM)
+FetchContent_MakeAvailable(SFML)
+
 add_library(GoGraphic)
 
 target_sources(GoGraphic
@@ -23,5 +32,5 @@ target_sources(GoGraphic
 target_link_libraries(GoGraphic
     PUBLIC
         sfml-graphics
-        pcg_cpp
+        sfml-audio
 )

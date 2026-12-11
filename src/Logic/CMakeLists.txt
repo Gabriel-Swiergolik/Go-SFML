@@ -26,6 +26,7 @@ set(GOLOGIC_HEADERS
 )
 
 add_library(GoLogic)
+
 target_sources(GoLogic
     PRIVATE
         ${GOLOGIC_SOURCES}

@@ -52,29 +52,11 @@ namespace Go
             m_stoneShape.setOrigin(m_stoneShape.getRadius(), m_stoneShape.getRadius());
             m_stoneShape.setFillColor({250, 234, 210,255});
             m_stoneShape.setPosition({winSize.x / 4.0f, winSize.y - (winSize.y / 4.0f)});
-            //{33, 26, 18,255} BLACK
-            //{250, 234, 210,255} WHITE
 
-            // m_linesArray = sf::VertexArray(sf::Lines, 4*2);
-            // int baseIndex;
-            // for(int i = 0; i < m_menuButtons.size(); ++i)
-            // {
-            //     baseIndex = i * 2;
-            //     /* vertical lines */
-            //     sf::Vector2f currentButtonPos{m_menuButtons[i].getPosition().x, m_menuButtons[i].getPosition().y};
 
-            //     m_linesArray[baseIndex + 0].position = currentButtonPos;
-            //     m_linesArray[baseIndex + 1].position = {currentButtonPos.x, currentButtonPos.y + 2.5f * cellSize };
-        
-            //     for(int j = 0; j < 2; j++)
-            //         m_linesArray[baseIndex + j].color = sf::Color(28, 21, 14,255);
-            // }
-            // baseIndex++;
+            m_finalScoreScreen = sf::RectangleShape({static_cast<float>(winSize.x), static_cast<float>(winSize.y)});
+            sf::Text m_scoreText;
 
-            // m_linesArray[6].position = {winSize.x / 4.0f - cellSize, winSize.y - (winSize.y / 4.0f)};
-            // m_linesArray[6].color = sf::Color(28, 21, 14,255);
-            // m_linesArray[7].position = {winSize.x - (winSize.x / 4.0f) + cellSize, winSize.y - (winSize.y / 4.0f)};
-            // m_linesArray[7].color = sf::Color(28, 21, 14,255);
 
         }
 

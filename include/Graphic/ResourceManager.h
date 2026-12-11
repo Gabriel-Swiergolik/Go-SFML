@@ -30,11 +30,11 @@ namespace Go
     private:
         std::unordered_map<SoundType, sf::SoundBuffer> m_soundBuffers;
         std::unordered_map<FontType, sf::Font> m_fonts;
-        std::unordered_map<TextureType, sf::Texture> m_textures;
+        //std::unordered_map<TextureType, sf::Texture> m_textures;
 
         void initializeFonts();
         void initializeSounds();
-        void initializeTextures();
+        //void initializeTextures();
 
     public:
         ResourceManager();

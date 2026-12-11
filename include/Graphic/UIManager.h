@@ -38,6 +38,5 @@ namespace Go
         void drawMenu();
         void nextMenuButton(MoveDirection moveDirection);
         void drawMenuButtons();
-        void drawWinnerScreen();
     };
 }

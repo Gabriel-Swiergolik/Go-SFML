@@ -26,7 +26,7 @@ namespace Go
 
         std::array<float, MAX_BOARD_AREA> m_ownershipProbabilityArray{};
 
-        SimulationState m_state{SimulationState::Idle};
+        std::atomic<SimulationState> m_state{SimulationState::Idle};
         unsigned m_batchCount{0};
         unsigned m_threadLoad{0};
         unsigned m_maxThreads{0};

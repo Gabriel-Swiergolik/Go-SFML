@@ -31,15 +31,15 @@ namespace Go
             throw std::runtime_error(m_soundError);
     }
 
-    void ResourceManager::initializeTextures()
-    {
-        const std::string m_textureError = "Error while loading texture\n";
+    // void ResourceManager::initializeTextures()
+    // {
+    //     const std::string m_textureError = "Error while loading texture\n";
 
-        if(!m_textures[TextureType::BlackStone].loadFromFile("resources/textures/blackStone.png"))
-            throw std::runtime_error(m_textureError);
-        if(!m_textures[TextureType::WhiteStone].loadFromFile("resources/textures/whiteStone.png"))
-            throw std::runtime_error(m_textureError);
-    }
+    //     if(!m_textures[TextureType::BlackStone].loadFromFile("resources/textures/blackStone.png"))
+    //         throw std::runtime_error(m_textureError);
+    //     if(!m_textures[TextureType::WhiteStone].loadFromFile("resources/textures/whiteStone.png"))
+    //         throw std::runtime_error(m_textureError);
+    // }
 
     const sf::Font& ResourceManager::getFont(const FontType fontType) const
     {

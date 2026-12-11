@@ -37,15 +37,15 @@ namespace Go
 
         void drawLines();
         void drawHoshi(); 
+        void drawStone(int index);
+        void drawFieldMarkings();
     
     public:
         BoardPainter(sf::RenderWindow& window, const Board& board, const GameGeometry& gameGeometry, const ResourceManager& resourceManager);
-        BoardPainter() = default;
+        // BoardPainter() = default;
     
-        void shiftFieldMarkings();
         void drawStoneHighlight(Stone currentPlayer, const sf::Vector2i mousePos);
-        void drawStone(int index);
-        void drawFieldMarkings();
+
         void markDeadStones(const std::vector<int>& deadStones);
         void drawBoard();
         void drawScore();

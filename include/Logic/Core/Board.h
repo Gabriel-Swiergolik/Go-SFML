@@ -17,6 +17,7 @@ namespace Go
         float blackPoints{0.0f};
     };
     
+    
     struct Intersection 
     {
         Stone stone = Stone::None;
@@ -54,27 +55,29 @@ namespace Go
         std::array<uint16_t, MAX_BOARD_AREA> m_sizeArray{};
         //array holding index of the next stone of a given element
         std::array<uint16_t, MAX_BOARD_AREA> m_circularRingArray{};
-        //array holding board data
-        std::array<Intersection, MAX_BOARD_AREA> m_board{};
         //reverse-lookup table for m_emptyFieldArray
         //in practice it allows us to translate m_boardIndex(21x21) to m_emptyFieldArray index (19x19)
         //terribly confusing, I know
         std::array<uint16_t, MAX_BOARD_AREA> m_emptyFieldArrayMap;
         //array holding indexes of empty fields, used during random move search
-        std::array<uint16_t, MAX_PLAYABLE_SIZE*MAX_PLAYABLE_SIZE> m_emptyFieldArray;     int16_t m_emptyFieldCount{0};
+        std::array<uint16_t, MAX_PLAYABLE_SIZE*MAX_PLAYABLE_SIZE> m_emptyFieldArray;     
+        //array holding board data
+        std::array<Intersection, MAX_BOARD_AREA> m_board{};
+
 
         uint64_t m_currentHash{0};
         uint64_t m_previousHash{0};
 
         Score m_score;
 
-        unsigned m_playSize{0};
-        unsigned m_boardSize{0};
-        unsigned m_boardArea{0};
+        uint32_t m_playSize{0};
+        uint32_t m_boardSize{0};
+        uint32_t m_boardArea{0};
 
-        unsigned m_lastPlayedIndex{0};
-        unsigned m_nakadeMiddleStoneIndex{0};
+        uint32_t m_lastPlayedIndex{0};
+        uint32_t m_nakadeMiddleStoneIndex{0};
 
+        int16_t m_emptyFieldCount{0};
         //will be static variable in a function, for now its here
         //note from future: it did not become static variable
         uint8_t m_passCounter{0};
@@ -135,7 +138,7 @@ namespace Go
         bool tryPlacingStone(const unsigned sourceIndex, MoveContext moveContext, MoveResult* moveResult = nullptr);
         //overloadForBenchmark
         bool tryPlacingRandomStone();
-        bool tryPlacingRandomStone(bool atariEscapeFlag, bool nakadeMoveFlag);
+        //bool tryPlacingRandomStone(bool atariEscapeFlag, bool nakadeMoveFlag);
 
         std::vector<int> identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray);
 

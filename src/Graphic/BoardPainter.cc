@@ -1,5 +1,4 @@
 #include "Graphic/BoardPainter.h"
-#include "GameState.h"
 #include <format>
 
 namespace Go

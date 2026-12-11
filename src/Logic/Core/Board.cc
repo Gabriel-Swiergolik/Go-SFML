@@ -659,29 +659,6 @@ namespace Go
         return false;
     }
 
-    bool Board::tryPlacingRandomStone(bool atariEscapeFlag, bool nakadeMoveFlag)
-    {
-        //no available moves safeguard
-        if(m_emptyFieldCount == 0)
-            return false;
-
-        //check atari relfex 
-        if(atariEscapeFlag && tryAtariEscape())
-            return true;
-
-        if(nakadeMoveFlag && tryNakadeMove())
-            return true;
-
-        if(tryRandomMove())
-            return true;
-
-        //if no move can be placed change player
-        changePlayer();
-        m_previousHash = 0;
-        m_lastPlayedIndex = 0;
-        //return false if no more stone can be placed
-        return false;
-    }
 
     std::vector<int> Board::identifyDeadStones(std::array<float, MAX_BOARD_AREA> probabilityArray)
     {
