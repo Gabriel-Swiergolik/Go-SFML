@@ -19,13 +19,13 @@ target_link_libraries(GoApp
         GoSound
 )
 
-add_executable(main)
-target_sources(main
+add_executable(Go)
+target_sources(Go
     PRIVATE
         ${PROJECT_SOURCE_DIR}/src/App/main.cc
 )
 
-target_link_libraries(main 
+target_link_libraries(Go 
     PRIVATE
         # GoGraphic
         # GoLogic
