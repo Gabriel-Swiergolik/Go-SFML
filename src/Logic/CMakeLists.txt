@@ -55,5 +55,9 @@ if(GO_BUILD_BENCHMARK)
                 ${GOLOGIC_HEADERS}
     )
     target_link_libraries(GoLogicBenchmark PUBLIC pcg_cpp)
-    target_compile_definitions(GoLogicBenchmark PUBLIC GO_BENCHMARK_MODE)
+
+    if(GO_FIXED_PCG_SEED)
+        target_compile_definitions(GoLogicBenchmark PUBLIC GO_FIXED_PCG_SEED)
+    endif() 
+
 endif()

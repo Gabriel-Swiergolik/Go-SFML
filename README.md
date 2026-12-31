@@ -1,5 +1,7 @@
 # Go-SFML
 
+## Note: this README is out of date.
+
 A digital implementation of the classic board game **Go** (also known as Weiqi or Baduk), developed in C++ using the [SFML](https://www.sfml-dev.org/) (Simple and Fast Multimedia Library) for graphics and CMake for the build system. 
 ##  About the Project
 

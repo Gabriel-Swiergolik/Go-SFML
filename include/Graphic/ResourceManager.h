@@ -10,7 +10,9 @@ namespace Go
     {
         PlaceStone,
         CaptureGroup,
-        Test
+        Pass,
+        WhiteWins,
+        BlackWins
     };
 
     enum class FontType

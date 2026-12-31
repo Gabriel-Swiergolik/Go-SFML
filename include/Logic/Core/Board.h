@@ -49,6 +49,18 @@ namespace Go
         //array holding liberty bitsets of each element
         //big boy, 56*441 -> 24,696KB, will gobble up majorty of L1 cache (usually 32KB i think)
         std::array<LibertyBitset, MAX_BOARD_AREA> m_libertyArray {};
+
+        uint64_t m_currentHash{0};
+        uint64_t m_previousHash{0};
+        Score m_score;
+
+        uint32_t m_playSize{0};
+        uint32_t m_boardSize{0};
+        uint32_t m_boardArea{0};
+
+        uint32_t m_lastPlayedIndex{0};
+        uint32_t m_nakadeMiddleStoneIndex{0};
+
         //array holding root index of each element
         std::array<uint16_t, MAX_BOARD_AREA> m_rootArray{};
         //array holding chain size of each root
@@ -58,24 +70,13 @@ namespace Go
         //reverse-lookup table for m_emptyFieldArray
         //in practice it allows us to translate m_boardIndex(21x21) to m_emptyFieldArray index (19x19)
         //terribly confusing, I know
-        std::array<uint16_t, MAX_BOARD_AREA> m_emptyFieldArrayMap;
+        // MAX_BOARD_AREA -> MAX_PLAYABLE_AREA
+        std::array<uint16_t, MAX_BOARD_AREA> m_emptyFieldArrayMap{};
         //array holding indexes of empty fields, used during random move search
-        std::array<uint16_t, MAX_PLAYABLE_SIZE*MAX_PLAYABLE_SIZE> m_emptyFieldArray;     
+        // MAX_PLAY_SIZE*MAX_PLAY_SIZE -> MAX_PLAYABLE_AREA
+        std::array<uint16_t, MAX_PLAYABLE_AREA> m_emptyFieldArray{};     
         //array holding board data
         std::array<Intersection, MAX_BOARD_AREA> m_board{};
-
-
-        uint64_t m_currentHash{0};
-        uint64_t m_previousHash{0};
-
-        Score m_score;
-
-        uint32_t m_playSize{0};
-        uint32_t m_boardSize{0};
-        uint32_t m_boardArea{0};
-
-        uint32_t m_lastPlayedIndex{0};
-        uint32_t m_nakadeMiddleStoneIndex{0};
 
         int16_t m_emptyFieldCount{0};
         //will be static variable in a function, for now its here
@@ -144,13 +145,13 @@ namespace Go
 
         void playerPass();
         bool bothPlayersPassed();
-        void calculateFinalScore(const std::vector<int>& deadStones);
+        Stone calculateFinalScore(const std::vector<int>& deadStones);
         
         //test function
         void printBoardState(bool verbose = false) const;
         void printScore() const;
-        void printEmptys(const auto& array) const;
-        void printDataArray(const auto& array, int breakCntr = 21) const;
+        void printEmptys(const auto& array, int breakCntr = MAX_PLAYABLE_SIZE) const;
+        void printDataArray(const auto& array, int breakCntr = MAX_BOARD_SIZE) const;
         void printStats() const;
 
         const Score& getScore() const { return m_score; }

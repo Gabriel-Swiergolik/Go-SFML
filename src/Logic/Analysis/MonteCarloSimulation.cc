@@ -12,7 +12,6 @@ namespace Go
     {
         m_state = SimulationState::Running;
         std::vector<AlignedArray> simulationResults(m_maxThreads);
-        // std::vector<std::array<int,MAX_BOARD_AREA>> simulationResults(m_maxThreads);
         std::vector<std::thread> threads;
         threads.reserve(m_maxThreads - 1);
 
@@ -28,7 +27,9 @@ namespace Go
 
         calculateProbabilityArray(simulationResults);     
         m_state = SimulationState::Finished;   
-        printResult(m_board.getBoardSize());
+
+            // if(verbose)
+            //printResult(m_board.getBoardSize());
     }
 
     void MonteCarloSimulation::calculateProbabilityArray(std::vector<AlignedArray>& simulationResults)

@@ -115,6 +115,7 @@ namespace Go
             sourceIndex-1
         };
 
+        //check every orthogonal neighbour
         for(const unsigned neighbourIndex : orthogonalNeighbours)
         {
             const Stone neighbourStone = m_board[neighbourIndex].stone;
@@ -372,6 +373,11 @@ namespace Go
 
         changePlayer();
 
+        //DEBUG
+        // auto root = findRoot(sourceIndex);
+        // m_libertyArray[root].printBits();
+        //DEBUG
+
         return true;
     }
 
@@ -404,7 +410,7 @@ namespace Go
     }
     
     //union by size
-    //parentA is always < then parentB in later logic thanks to the swap
+    //parentA is always < than parentB in later logic thanks to the swap
     unsigned Board::unionChains(unsigned parentA, unsigned parentB)
     { 
         //'swap' instead of 'else' allows me to save clock cycles 
@@ -425,7 +431,8 @@ namespace Go
         //liberty merge
         m_libertyArray[parentB].mergeWith(m_libertyArray[parentA]);
 
-        //swapping the roots connects two separate chains
+        //swapping the root positions in circular array connects two separate chains
+        //now end points to beggining and vice versa
         std::swap(m_circularRingArray[parentA], m_circularRingArray[parentB]);
         m_sizeArray[parentB] += m_sizeArray[parentA];
         m_sizeArray[parentA] = 0;    
@@ -608,7 +615,7 @@ namespace Go
     {
         //pcg initialized with random_device as seed
         //note to self: in modern cpp {} initialization is prefer to = or () in most cases
-        #ifdef GO_BENCHMARK_MODE
+        #ifdef GO_FIXED_PCG_SEED
             thread_local pcg32_fast rng { 100 };
         #else
             thread_local pcg32_fast rng { pcg_extras::seed_seq_from<std::random_device>{} };
@@ -697,7 +704,7 @@ namespace Go
         return false;
     }
 
-    void Board::calculateFinalScore(const std::vector<int>& deadStones)
+    Stone Board::calculateFinalScore(const std::vector<int>& deadStones)
     {
         auto scoreBoard = m_board;
 
@@ -717,6 +724,7 @@ namespace Go
         //add Komi
         addPoints(6.5f, Stone::White);
         
+        return (m_score.blackPoints > m_score.whitePoints) ? Stone::Black : Stone::White;
     }
 
     //uses BFS
@@ -839,12 +847,12 @@ namespace Go
         std::cout << "Black: " << m_score.blackPoints << '\n';
     }
 
-    void Board::printEmptys(const auto& array) const
+    void Board::printEmptys(const auto& array, int breakCntr) const
     {
         int cntr = 0;
         for(size_t i = 0; i < m_emptyFieldCount; i++)
         {
-            if(cntr == 19){
+            if(cntr == breakCntr){
                 cntr = 0;
                 std::cout << '\n';
             }
@@ -859,30 +867,40 @@ namespace Go
     void Board::printDataArray(const auto& array, int breakCntr) const
     {
         int cntr = 0;
-        for(const auto i : array)
+        for(size_t i = 0; i < m_boardArea; i++)
         {
             if(cntr == breakCntr){
                 cntr = 0;
                 std::cout << '\n';
             }
             cntr++;
-            printf("%4d",i);
+            printf("%4d",array[i]);
             //std::cout << i << " ";
         }
+        // for(const auto i : array)
+        // {
+        //     if(cntr == breakCntr){
+        //         cntr = 0;
+        //         std::cout << '\n';
+        //     }
+        //     cntr++;
+        //     printf("%4d",i);
+        //     //std::cout << i << " ";
+        // }
         std::cout << '\n';
     }
 
     void Board::printStats() const
     {
         std::cout << "parent array:\n";
-        printDataArray(m_rootArray);
+        printDataArray(m_rootArray, m_boardSize);
         std::cout << "size array:\n";
-        printDataArray(m_sizeArray);
+        printDataArray(m_sizeArray, m_boardSize);
         std::cout << "ring array:\n";
-        printDataArray(m_circularRingArray);
+        printDataArray(m_circularRingArray, m_boardSize);
         std::cout << "empty field array:\n";
-        printEmptys(m_emptyFieldArray);
+        printEmptys(m_emptyFieldArray, m_playSize);
         std::cout << "empty field array map:\n";
-        printDataArray(m_emptyFieldArrayMap);
+        printDataArray(m_emptyFieldArrayMap, m_boardSize);
     }
 }

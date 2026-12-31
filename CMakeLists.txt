@@ -7,9 +7,10 @@ project(Go_SFML LANGUAGES CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-# ==============================================================================
-# Dependencies
-# ==============================================================================
+#build SFML as static library, so it doesn't weight gazillion GBs
+option(BUILD_SHARED_LIBS "Build using shared libraries" OFF)
+
+
 include(FetchContent)
 
 set(DOCTEST_VERSION v2.4.11)
@@ -21,6 +22,9 @@ FetchContent_MakeAvailable(doctest)
 
 
 option(GO_BUILD_BENCHMARK "build benchmark executive" OFF)
+if(GO_BUILD_BENCHMARK)
+    option(GO_FIXED_PCG_SEED "enable fixed pcg seed" OFF)
+endif()
 
 add_subdirectory(src/Graphic)
 add_subdirectory(src/Logic)

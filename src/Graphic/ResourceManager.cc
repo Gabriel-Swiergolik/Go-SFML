@@ -29,6 +29,26 @@ namespace Go
 
         if(!m_soundBuffers[SoundType::CaptureGroup].loadFromFile("resources/SFX/stoneCapture.mp3"))
             throw std::runtime_error(m_soundError);
+
+        //miku
+        // if(!m_soundBuffers[SoundType::Pass].loadFromFile("resources/SFX/pass.mp3"))
+        //     throw std::runtime_error(m_soundError);
+        
+        // if(!m_soundBuffers[SoundType::BlackWins].loadFromFile("resources/SFX/blackWins.mp3"))
+        //     throw std::runtime_error(m_soundError);
+        
+        // if(!m_soundBuffers[SoundType::WhiteWins].loadFromFile("resources/SFX/whiteWins.mp3"))
+        //     throw std::runtime_error(m_soundError);
+
+        //neutral
+        if(!m_soundBuffers[SoundType::Pass].loadFromFile("resources/SFX/neutr_pass.mp3"))
+            throw std::runtime_error(m_soundError);
+        
+        if(!m_soundBuffers[SoundType::BlackWins].loadFromFile("resources/SFX/neutr_blackWins.mp3"))
+            throw std::runtime_error(m_soundError);
+        
+        if(!m_soundBuffers[SoundType::WhiteWins].loadFromFile("resources/SFX/neutr_whiteWins.mp3"))
+            throw std::runtime_error(m_soundError);
     }
 
     // void ResourceManager::initializeTextures()

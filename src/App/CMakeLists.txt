@@ -33,4 +33,9 @@ target_link_libraries(Go
         GoApp
 )
 
-target_compile_options(GoApp PRIVATE -Wall -Wextra -Wpedantic -O3)
+if(MSVC)
+    target_compile_options(GoApp PRIVATE /W4)
+else()
+    target_compile_options(GoApp PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+

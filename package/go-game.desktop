@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=go-game
+Exec=Go
+Icon=go-game
+Categories=Game;BoardGame;

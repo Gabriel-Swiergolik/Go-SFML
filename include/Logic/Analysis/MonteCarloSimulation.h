@@ -37,19 +37,29 @@ namespace Go
         void calculateProbabilityArray(std::vector<AlignedArray>& simulationResults);
 
     public:
-        MonteCarloSimulation(const Board& board, const unsigned batchCount) :
+        MonteCarloSimulation(const Board& board, const unsigned batchCount, const unsigned maxThreads = 0) :
             m_board(board),
             m_batchCount(batchCount)
         {   
-            //1 thread is needed to run SFML event loop, so we have to remove it from our thread pool
             unsigned hc = std::thread::hardware_concurrency();
-            m_maxThreads = (hc > 1) ? (hc - 1) : 1;
+            if(hc == 0) 
+                hc = 1;
+
+            if(maxThreads > hc)
+                throw std::runtime_error("Invalid thread number.");
+
+            //1 thread is needed to run SFML event loop, so we have to remove it from our thread pool
+            if(maxThreads == 0)
+                m_maxThreads = (hc > 1) ? (hc - 1) : 1;
+            else
+                m_maxThreads = maxThreads;
+
             
             unsigned mod = m_batchCount % m_maxThreads;
             if(mod != 0)
             {
                 m_batchCount += m_maxThreads - mod;
-                std::cout << "Padded batchCount to acount for number of thread.\nCurrent batchCount: " << m_batchCount << '\n';
+                //std::cout << "Padded batchCount to acount for number of thread.\nCurrent batchCount: " << m_batchCount << '\n';
             }
             m_threadLoad = m_batchCount / m_maxThreads;
         }
@@ -58,6 +68,7 @@ namespace Go
         SimulationState getSimulationState() const { return m_state; }
         void initializeSimulation();
         void setSimulationState(const SimulationState state) { m_state = state; }
+        unsigned getBatchCount() const { return m_batchCount; }
 
         //to do: yeet out of header
         void printResult(int breakCntr) const 

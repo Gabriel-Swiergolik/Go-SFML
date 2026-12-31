@@ -81,6 +81,7 @@ namespace Go
                         m_board.playerPass();
                         //debug
                         std::cout << "Player " << static_cast<uint8_t>(m_board.getCurrentPlayer()) << " has passed." << '\n'; 
+                        m_soundPlayer.play(Go::SoundType::Pass);
                         if(m_board.bothPlayersPassed())                        
                             m_gameState = Go::GameState::Scoring;
                     }
@@ -118,9 +119,10 @@ namespace Go
                         m_simulationThread.join();
 
                     m_deadStones = m_board.identifyDeadStones(m_simulation->getOwnershipProbabilityArray());
-                    m_board.calculateFinalScore(m_deadStones);
+                    Stone winner = m_board.calculateFinalScore(m_deadStones);
                     m_board.printScore();
                     
+                    winner == Stone::White ? m_soundPlayer.play(Go::SoundType::WhiteWins) : m_soundPlayer.play(Go::SoundType::BlackWins);
                     m_simulation->setSimulationState(Go::SimulationState::AwaitingInput);
                 }
             default: break;

@@ -1,6 +1,7 @@
 #pragma once
 
-//#include <bitset>
+// #include <bitset>
+// #include <iostream>
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -40,7 +41,7 @@ namespace Go
     
         void setLiberty(uint16_t libertyBitLocation){
             uint16_t column = libertyBitLocation / bitsPerWord; //floor insteal of ceil i guess
-            //if not for 'ul' next to 1 it is interpeted as int and fucks up everything (32 vs 64 bits)
+            //if not for uint64 cast next to 1 it is interpeted as int and breaks up everything (32 vs 64 bits)
             uint64_t bitMask = uint64_t{1} << (libertyBitLocation % bitsPerWord);
             bitset[column] |= bitMask;
         }
@@ -95,19 +96,21 @@ namespace Go
         }
     
         //debug function, to be yeeted out of here, needs not be inlined
-        // void printBits(){
+        // void printBits(int boardSize = 21){
         //     unsigned long filler = 0;
         //     for(const long unsigned word : bitset)
         //     {
+        //         auto bits = std::bitset<sizeof(word)*8>(word);
+        //         for(auto bit : bits)
         //         std::cout << std::bitset<sizeof(word)*8>(word) << '\n';
-        //         for (int i = 0; i < 64; i++) 
-        //         {
-        //             if (word & (1ul << i)) 
-        //             {
-        //                 std::cout << i+filler << " ";
-        //             }
-        //         }
-        //         filler+=64;
+        //         // for (int i = 0; i < 64; i++) 
+        //         // {
+        //         //     if (word & (1ul << i)) 
+        //         //     {
+        //         //         std::cout << i+filler << " ";
+        //         //     }
+        //         // }
+        //         // filler+=64;
         //     std::cout << '\n';
         //     }
         // }

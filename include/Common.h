@@ -5,7 +5,7 @@
 namespace Go
 {
     inline constexpr uint16_t MAX_PLAYABLE_SIZE = 19;
-    inline constexpr uint16_t MAX_PLAYABLE_AREA = 19;
+    inline constexpr uint16_t MAX_PLAYABLE_AREA = MAX_PLAYABLE_SIZE*MAX_PLAYABLE_SIZE;
     inline constexpr uint16_t MAX_BOARD_SIZE    = MAX_PLAYABLE_SIZE + 2;
     inline constexpr uint16_t MAX_BOARD_AREA    = MAX_BOARD_SIZE * MAX_BOARD_SIZE;
 
