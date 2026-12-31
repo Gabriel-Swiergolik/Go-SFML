@@ -28,7 +28,8 @@ namespace Go
         //sf::Vector2i pixelCords = sf::Mouse::getPosition(window);
         sf::Vector2u windowSize = window.getSize();
 
-        if(mousePos.x < 0 || mousePos.y < 0 || mousePos.x >= windowSize.x || mousePos.y >= windowSize.y)
+        if(mousePos.x < 0 + m_margin - 0.5 * m_cellSize || mousePos.y < 0 + m_margin - 0.5 * m_cellSize 
+        || mousePos.x >= windowSize.x - m_margin + 0.5 * m_cellSize || mousePos.y >= windowSize.y - (m_margin/2.f) - m_margin + 0.5 * m_cellSize)
             return std::nullopt;
 
         sf::Vector2f worldPos = window.mapPixelToCoords(mousePos);
